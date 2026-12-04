@@ -50,7 +50,6 @@ class AlarmManager {
             LogManager.shared.log(category: .alarm, message: "Skipping alarm check — BFU reload pending", isDebug: true)
             return
         }
-
         let now = Date()
         #if !targetEnvironment(macCatalyst)
             if #available(iOS 26, *), UIApplication.shared.applicationState == .active {

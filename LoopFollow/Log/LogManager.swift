@@ -33,7 +33,6 @@ class LogManager {
         case websocket = "WebSocket"
         case telemetry = "Telemetry"
         case hub = "Hub"
-        case watch = "Watch"
     }
 
     init() {

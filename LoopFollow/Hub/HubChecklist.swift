@@ -95,7 +95,7 @@ enum HubChecklist {
         } else {
             if !facts.ownKeyAllowed {
                 items.append(Item(id: .apnKey, title: "APN key shared by an admin",
-                                  problem: "No admin phone shares an APN key yet. Ask an admin to add theirs.",
+                                  problem: "No admin phone shares an APN key for this LoopFollow yet. An admin's key works only for LoopFollow built with the same Apple Developer account. Ask an admin to add theirs, or install LoopFollow from the same build as the admin.",
                                   fix: .askAdmin))
             } else {
                 items.append(Item(id: .apnKey, title: "APN key added",
@@ -146,7 +146,7 @@ enum HubChecklist {
 
         var alarmKit = Item(id: .alarmKit, title: "Alarms ring through silent mode")
         if HubClient.alarmKitProblem(authorized: facts.alarmKit == .allowed) != nil {
-            alarmKit.problem = "Alarms follow the ringer switch."
+            alarmKit.problem = "LF Hub sends this phone's alarms only when they may ring through silent mode. Until then, LoopFollow checks the alarms itself."
             alarmKit.fix = facts.alarmKit == .notAsked ? .askAlarmKit : .openSettings
         }
         items.append(alarmKit)

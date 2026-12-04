@@ -222,7 +222,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
             Observable.shared.selectedTabIndex.value = 0
         }
 
-        if let hubAlarm = response.notification.request.content.userInfo["lfhubAlarmId"] as? String,
+        if HubClient.shared.drivesAlarms || response.actionIdentifier == "snooze",
+           let hubAlarm = response.notification.request.content.userInfo["lfhubAlarmId"] as? String,
            let alarmID = UUID(uuidString: hubAlarm)
         {
             HubClient.shared.adoptHubAlarm(alarmID)
@@ -257,8 +258,6 @@ extension Notification.Name {
 /// the window; this class only handles the events UIKit routes to the scene
 /// delegate instead of the application delegate.
 final class AppSceneDelegate: NSObject, UIWindowSceneDelegate {
-    private let speechSynthesizer = AVSpeechSynthesizer()
-
     /// A quick action used to cold-launch the app arrives in the connection
     /// options; windowScene(_:performActionFor:) is not called for that launch.
     func scene(_: UIScene, willConnectTo _: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
@@ -282,7 +281,9 @@ final class AppSceneDelegate: NSObject, UIWindowSceneDelegate {
         }
         Storage.shared.speakBG.value.toggle()
         let message = Storage.shared.speakBG.value ? "BG Speak is now on" : "BG Speak is now off"
-        speechSynthesizer.speak(AVSpeechUtterance(string: message))
+        if SpeechOutput.shared.activateAudioSession() {
+            SpeechOutput.shared.speak(AVSpeechUtterance(string: message))
+        }
         return true
     }
 
@@ -318,23 +319,33 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
             Task { await HubClient.shared.refreshStatus() }
         }
 
+        // A hub alarm ringing as a system alarm arrives passive; it still becomes the
+        // current alarm while the hub drives the alarms, so the in-app snooze acts on it.
+        if HubClient.shared.drivesAlarms,
+           let hubAlarm = content.userInfo["lfhubAlarmId"] as? String, let alarmID = UUID(uuidString: hubAlarm)
+        {
+            HubClient.shared.adoptHubAlarm(alarmID)
+        }
+
         // Suppress notifications iOS routes here that we never intended to surface:
         // the Live Activity push-to-start uses interruption-level: passive with empty
         // title/body and must not produce a banner or sound when LF is foregrounded.
-        // The hub's badge push is empty too: its badge is still applied, since the app
-        // leaves the badge to the hub.
+        // The hub's badge push is also silent, so only its badge is applied.
         if content.interruptionLevel == .passive || (content.title.isEmpty && content.body.isEmpty) {
             completionHandler(content.badge != nil ? [.badge] : [])
             return
         }
 
-        if let hubAlarm = content.userInfo["lfhubAlarmId"] as? String, let alarmID = UUID(uuidString: hubAlarm) {
-            HubClient.shared.adoptHubAlarm(alarmID)
-        }
-
         // The hub's Speak BG: the app on screen shows the reading, so only the speech plays.
         if content.userInfo["lfhubSpeak"] != nil {
             completionHandler([.sound, .list])
+            return
+        }
+
+        // Loop's and Trio's replies to remote commands stay in Notification Center to be read later.
+        // Alarms are handled on screen, and a listed alarm's snooze action would act on the current alarm.
+        if content.userInfo["command_status"] != nil {
+            completionHandler([.banner, .list, .sound, .badge])
             return
         }
 

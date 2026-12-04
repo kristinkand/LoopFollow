@@ -49,8 +49,6 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     private var setupNightscoutButton: UIButton!
     private var setupDexcomButton: UIButton!
 
-    let speechSynthesizer = AVSpeechSynthesizer()
-
     // Variables for BG Charts
     var firstGraphLoad: Bool = true
     var currentOverride = 1.0
@@ -92,6 +90,8 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     var iobPredictionData: [ShareGlucoseData] = []
     var cobPredictionData: [ShareGlucoseData] = []
     var uamPredictionData: [ShareGlucoseData] = []
+    var loopPredBGs: [Double]?
+    var loopPredUpdatedTime: TimeInterval?
     var openAPSPredBGs: [String: [Double]]?
     var openAPSPredUpdatedTime: TimeInterval?
     var bgCheckData: [ShareGlucoseData] = []
@@ -342,6 +342,19 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
             }
             .store(in: &cancellables)
 
+        // The treatments marker belongs to the site it was read from, and to a treatment download that is on.
+        Publishers.MergeMany(
+            Storage.shared.url.$value.removeDuplicates().dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            Storage.shared.token.$value.removeDuplicates().dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            Storage.shared.hubURL.$value.removeDuplicates().dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            HubClient.shared.deviceKey.$value.removeDuplicates().dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            Storage.shared.backgroundRefreshType.$value.removeDuplicates().dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            Storage.shared.downloadTreatments.$value.removeDuplicates().dropFirst().filter { !$0 }.map { _ in () }.eraseToAnyPublisher()
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { Observable.shared.treatmentsKnownThroughID.value = nil }
+        .store(in: &cancellables)
+
         // ShareClient captures the credentials at init, so it's rebuilt on any change.
         Publishers.MergeMany(
             Storage.shared.shareUserName.$value.map { _ in () }.eraseToAnyPublisher(),
@@ -412,8 +425,6 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
             .store(in: &cancellables)
 
         updateQuickActions()
-
-        speechSynthesizer.delegate = self
 
         // Check configuration and show appropriate UI
         if isDataSourceConfigured() {
@@ -620,6 +631,28 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
 
         NightscoutSocketManager.shared.disconnect()
         HubBundle.shared.stopListening()
+        ringHubAlarmsAgain()
+    }
+
+    /// iOS takes a ringing system alarm's banner away when the app leaves the screen,
+    /// and the alarm sounds on without a button to stop it; the hub alarms that sound
+    /// are rung again so they get it back.
+    private func ringHubAlarmsAgain() {
+        #if !targetEnvironment(macCatalyst)
+            guard #available(iOS 26, *) else { return }
+            HubAlarmKit.setOnScreen(false)
+            let time = HubClient.BackgroundTime(name: "Ring hub alarms again")
+            Task {
+                let (count, failures) = await HubAlarmKit.ringSoundingAgain()
+                if count > 0 {
+                    LogManager.shared.log(category: .alarm, message: "Rang \(count) sounding hub alarm(s) again on leaving the screen")
+                }
+                for failure in failures {
+                    LogManager.shared.log(category: .alarm, message: "Hub alarm not rung again on leaving the screen: \(failure)")
+                }
+                time.end()
+            }
+        #endif
     }
 
     /// Starts what the mode in effect uses in the background: the Silent Tune and the
@@ -672,12 +705,6 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
         //   2. Update any other StorageValue defaults in Storage.swift that this new step
         //      mutates, so a fresh install ends up in the same state as a migrated user.
 
-        // Step 2: Released in v3.1.0 (2025-07-21). Can be removed after 2026-07-21.
-        if Storage.shared.migrationStep.value < 2 {
-            Storage.shared.migrateStep2()
-            Storage.shared.migrationStep.value = 2
-        }
-
         // Step 3: Released in v4.5.0 (2026-02-01). Can be removed after 2027-02-01.
         if Storage.shared.migrationStep.value < 3 {
             Storage.shared.migrateStep3()
@@ -698,26 +725,31 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
             Storage.shared.migrationStep.value = 5
         }
 
+        // Step 6: Released in v6.0.0 (2026-04-25). Can be removed after 2027-04-25.
         if Storage.shared.migrationStep.value < 6 {
             Storage.shared.migrateStep6()
             Storage.shared.migrationStep.value = 6
         }
 
+        // Step 7: Released in v6.0.0 (2026-04-25). Can be removed after 2027-04-25.
         if Storage.shared.migrationStep.value < 7 {
             Storage.shared.migrateStep7()
             Storage.shared.migrationStep.value = 7
         }
 
+        // Step 8: Released in v6.1.0 (2026-05-05). Can be removed after 2027-05-05.
         if Storage.shared.migrationStep.value < 8 {
             Storage.shared.migrateStep8()
             Storage.shared.migrationStep.value = 8
         }
 
+        // Step 9: Released in v7.0.0 (2026-07-25). Can be removed after 2027-07-25.
         if Storage.shared.migrationStep.value < 9 {
             Storage.shared.migrateStep9()
             Storage.shared.migrationStep.value = 9
         }
 
+        // Step 10: Released in v7.0.0 (2026-07-25). Can be removed after 2027-07-25.
         if Storage.shared.migrationStep.value < 10 {
             Storage.shared.migrateStep10()
             Storage.shared.migrationStep.value = 10
@@ -725,6 +757,9 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     }
 
     @objc func appDidBecomeActive() {
+        #if !targetEnvironment(macCatalyst)
+            if #available(iOS 26, *) { HubAlarmKit.setOnScreen(true) }
+        #endif
         // applicationState == .active is guaranteed here, so the BFU guard in
         // runMigrationsIfNeeded() will always pass. Catches the case where viewDidLoad
         // ran during a BGAppRefreshTask background launch and deferred migrations.
@@ -739,9 +774,8 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     }
 
     @objc func handleRemoteMealCommandDidComplete(_ notification: Notification) {
-        if (notification.userInfo?["key"] as? String)?.hasPrefix(LoopProfileAckAdapter.keyPrefix) == true {
-            // Loop uploads the switched profile right after it confirms the command.
-            TaskScheduler.shared.rescheduleTask(id: .profile, to: Date().addingTimeInterval(10))
+        if let key = notification.userInfo?["key"] as? String, ProfileRemote.isProfileCommandKey(key) {
+            RemoteCommandRefresh.shared.profileCommandAnswered(success: notification.userInfo?["success"] as? Bool ?? false)
         } else {
             TaskScheduler.shared.rescheduleTask(id: .treatments, to: Date())
         }
@@ -811,14 +845,33 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
                     self.versionAlert(message: "The current version has a critical issue and should be updated as soon as possible.")
                     Storage.shared.lastBlacklistNotificationShown.value = now
                     Storage.shared.lastVersionUpdateNotificationShown.value = now
+                    return
                 }
             } else if isNewer {
                 let lastVersionUpdateShown = Storage.shared.lastVersionUpdateNotificationShown.value ?? Date.distantPast
                 if now.timeIntervalSince(lastVersionUpdateShown) > 1_209_600 { // 2 weeks
                     self.versionAlert(message: "A new version is available: \(latestVersion ?? "Unknown"). It is recommended to update.")
                     Storage.shared.lastVersionUpdateNotificationShown.value = now
+                    return
                 }
             }
+            self.checkAndNotifyHubVersionStatus()
+        }
+    }
+
+    /// Reminds an admin phone every two weeks while a newer LF Hub is out for the hub's channel.
+    func checkAndNotifyHubVersionStatus() {
+        let hub = HubClient.shared
+        guard hub.isAdmin, let info = hub.hubInfo.value else { return }
+        Task { @MainActor in
+            guard let latest = await HubVersionManager.latestVersion(for: info),
+                  HubVersionManager.isOutdated(info, latest: latest) else { return }
+            let lastShown = Storage.shared.lastHubVersionUpdateNotificationShown.value ?? Date.distantPast
+            guard Date().timeIntervalSince(lastShown) > 1_209_600, // 2 weeks
+                  self.presentedViewController == nil else { return }
+            self.versionAlert(title: "LF Hub Update Available",
+                              message: "LF Hub \(latest) is available; the hub runs \(info.version). Pull the new image and restart the hub to update it.")
+            Storage.shared.lastHubVersionUpdateNotificationShown.value = Date()
         }
     }
 
@@ -1325,24 +1378,6 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
                 self.setupLoadingState()
                 self.showLoadingOverlay()
                 self.refresh()
-            }
-        }
-    }
-}
-
-extension MainViewController: AVSpeechSynthesizerDelegate {
-    func speechSynthesizer(_: AVSpeechSynthesizer, didFinish _: AVSpeechUtterance) {
-        let appState = UIApplication.shared.applicationState
-        let isSilentTuneMode = BackgroundRefreshType.inEffect == .silentTune
-
-        if isSilentTuneMode, appState == .background {
-            LogManager.shared.log(category: .general, message: "Silent tune active in background; not deactivating session.", isDebug: true)
-        } else {
-            do {
-                try AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-                LogManager.shared.log(category: .general, message: "Audio session deactivated after speech.", isDebug: true)
-            } catch {
-                LogManager.shared.log(category: .alarm, message: "Failed to deactivate audio session: \(error)")
             }
         }
     }

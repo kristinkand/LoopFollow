@@ -5,7 +5,7 @@ import Foundation
 
 extension MainViewController {
     // NS Temp Basal Response Processor
-    func processNSBasals(entries: [[String: AnyObject]]) {
+    func processNSBasals(entries: [[String: AnyObject]], suspensions: [DateInterval] = []) {
         infoManager.clearInfoData(type: .basal)
 
         basalData.removeAll()
@@ -87,9 +87,10 @@ extension MainViewController {
             let startDot = basalGraphStruct(basalRate: basalRate, date: dateTimeStamp)
             basalData.append(startDot)
 
-            // End dot
+            // End dot. A duration of 0 is a temp that ended where it started, such as one
+            // cancelled within its first minute; only a missing duration is taken as still running.
             var lastDot = dateTimeStamp + (duration * 60)
-            if i == tempArray.count - 1, duration == 0.0 {
+            if i == tempArray.count - 1, currentEntry["duration"] == nil {
                 lastDot = dateTimeStamp + (30 * 60)
             }
             latestBasal = Localizer.formatToLocalizedString(basalRate, maxFractionDigits: 2, minFractionDigits: 0)
@@ -134,6 +135,11 @@ extension MainViewController {
                 basalData.append(basalGraphStruct(basalRate: segment.rate, date: segment.start.timeIntervalSince1970))
                 basalData.append(basalGraphStruct(basalRate: segment.rate, date: segmentEnd.timeIntervalSince1970))
             }
+        }
+
+        basalData = PumpSuspension.applying(suspensions, to: basalData)
+        if suspensions.contains(where: { $0.contains(Date()) }) {
+            latestBasal = Localizer.formatToLocalizedString(0.0, maxFractionDigits: 2, minFractionDigits: 0)
         }
 
         if Storage.shared.graphBasal.value {

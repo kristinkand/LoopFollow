@@ -923,16 +923,20 @@ private struct LAHistoryGraphView: View {
 // MARK: - Threshold-driven colors
 
 private enum LAColors {
+    private static func band(for snapshot: GlucoseSnapshot, low: Double, high: Double) -> GlucoseBand {
+        GlucoseBand.of(snapshot.glucose, low: low, high: high, mmol: snapshot.unit == .mmol)
+    }
+
     static func backgroundTint(for snapshot: GlucoseSnapshot) -> Color {
         let mgdl = snapshot.glucose
         let t = LAAppGroupSettings.thresholdsMgdl()
-        let opacity: Double = (mgdl < t.low || mgdl > t.high) ? 0.8 : 0.6
+        // dev's band (#777: at display precision, so mmol/L at the edge reads as the app shows it) sets the strength
+        let opacity: Double = band(for: snapshot, low: t.low, high: t.high) == .inRange ? 0.6 : 0.8
         return dynamicGlucoseColor(glucoseValue: mgdl, low: t.low, target: t.target, high: t.high).opacity(opacity)
     }
 
     static func keyline(for snapshot: GlucoseSnapshot) -> Color {
-        let mgdl = snapshot.glucose
         let t = LAAppGroupSettings.thresholdsMgdl()
-        return dynamicGlucoseColor(glucoseValue: mgdl, low: t.low, target: t.target, high: t.high)
+        return dynamicGlucoseColor(glucoseValue: snapshot.glucose, low: t.low, target: t.target, high: t.high)
     }
 }

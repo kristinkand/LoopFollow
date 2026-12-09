@@ -160,6 +160,8 @@ class Storage {
     var showIOBGraph = StorageValue<Bool>(key: "showIOBGraph", defaultValue: false)
     var showCOBGraph = StorageValue<Bool>(key: "showCOBGraph", defaultValue: false)
     var showSensitivityRatioGraph = StorageValue<Bool>(key: "showSensitivityRatioGraph", defaultValue: false)
+    var showInsulinActivityGraph = StorageValue<Bool>(key: "showInsulinActivityGraph", defaultValue: false)
+    var loopInsulinModel = StorageValue<LoopInsulinModel>(key: "loopInsulinModel", defaultValue: .rapidActingAdult)
     var showSmoothedBG = StorageValue<Bool>(key: "showSmoothedBG", defaultValue: false)
     var historyCurvePlacement = StorageValue<HistoryCurvePlacement>(key: "historyCurvePlacement", defaultValue: .separate)
 
@@ -229,10 +231,15 @@ class Storage {
 
     // See LoopFollow/Helpers/Telemetry.swift.
 
+    // Sharing is on unless the user turned it off; a stored `false` is always an
+    // explicit choice, because the default is never written.
     var telemetryEnabled = StorageValue<Bool>(key: "telemetryEnabled", defaultValue: true)
+    // Written by builds that asked for consent; read only as a storage-readable probe.
     var telemetryConsentDecisionMade = StorageValue<Bool>(key: "telemetryConsentDecisionMade", defaultValue: false)
     var telemetryLastSentAt = StorageValue<Date?>(key: "telemetryLastSentAt", defaultValue: nil)
-    var telemetryLastSentSha = StorageValue<String>(key: "telemetryLastSentSha", defaultValue: "")
+    var telemetryLastSentBuild = StorageValue<String>(key: "telemetryLastSentBuild", defaultValue: "")
+    var telemetryLastAttemptAt = StorageValue<Date?>(key: "telemetryLastAttemptAt", defaultValue: nil)
+    var telemetryLastFailureReason = StorageValue<String?>(key: "telemetryLastFailureReason", defaultValue: nil)
 
     // Sliding 7-day window of cold-launch timestamps.
     var telemetryColdLaunchTimes = StorageValue<[Date]>(key: "telemetryColdLaunchTimes", defaultValue: [])

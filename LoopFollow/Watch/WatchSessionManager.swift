@@ -11,11 +11,6 @@ import WatchConnectivity
 final class WatchSessionManager: NSObject {
     static let shared = WatchSessionManager()
 
-    /// Complication pushes are rationed by watchOS (about 50 per day), so they
-    /// are only used when a new reading arrives and this long has passed. One
-    /// every 30 minutes keeps the budget from running out before the day ends.
-    private let complicationTransferInterval: TimeInterval = 30 * 60
-
     /// A state equal to the last one is still sent this often, well inside the
     /// watch's 10 minutes before it treats the phone's data as stale.
     private let unchangedResendInterval: TimeInterval = 5 * 60
@@ -24,6 +19,7 @@ final class WatchSessionManager: NSObject {
     private var lastContextUpdate: Date = .distantPast
     private var lastSentCredentials: WatchCredentials?
     private var lastComplicationTransfer: Date = .distantPast
+    private var lastComplicationState: WatchState?
     private var cancellables = Set<AnyCancellable>()
     private lazy var coalescer = RefreshCoalescer(delay: 2) { [weak self] reason in
         self?.publish(reason: reason)
@@ -155,13 +151,18 @@ final class WatchSessionManager: NSObject {
         }
 
         let newReading = state.snapshot?.updatedAt != lastSentState?.snapshot?.updatedAt
-        if newReading,
-           session.isComplicationEnabled,
-           session.remainingComplicationUserInfoTransfers > 0,
-           Date().timeIntervalSince(lastComplicationTransfer) >= complicationTransferInterval
+        if newReading, session.isComplicationEnabled,
+           ComplicationPacing.shouldPush(
+               state,
+               last: lastComplicationState,
+               lastPushAt: lastComplicationTransfer,
+               remaining: session.remainingComplicationUserInfoTransfers,
+               config: Storage.shared.alarmConfiguration.value
+           )
         {
             session.transferCurrentComplicationUserInfo([WatchState.contextKey: data])
             lastComplicationTransfer = Date()
+            lastComplicationState = state
         }
 
         lastSentState = state

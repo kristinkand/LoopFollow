@@ -53,6 +53,7 @@ struct ContentView: View {
                         StatsPage(state: state, stats: stats)
                     }
                     InfoPage(state: state)
+                    RefreshStatsPage()
                 }
                 .tabViewStyle(.verticalPage)
                 .navigationDestination(for: WatchRoute.self) { route in

@@ -59,9 +59,14 @@ struct GlucoseTimelineProvider: TimelineProvider {
     func getTimeline(in _: Context, completion: @escaping (Timeline<GlucoseEntry>) -> Void) {
         Task {
             let now = Date()
-            guard let state = await Self.currentState(now: now) else {
+            let (current, fetched) = await Self.currentState(now: now)
+            guard let state = current else {
                 completion(Timeline(entries: [GlucoseEntry(date: now, state: nil)], policy: .after(now.addingTimeInterval(Self.retryAfter))))
                 return
+            }
+            if let readingAt = state.snapshot?.updatedAt {
+                let origin: ComplicationStats.Origin = fetched ? .complication : (state.source == .phone ? .phone : .watchApp)
+                ComplicationStats.record(readingAt: readingAt, origin: origin, at: now)
             }
             let entries = (0 ..< 30).map { minute in
                 GlucoseEntry(date: now.addingTimeInterval(Double(minute) * 60), state: state)
@@ -79,7 +84,8 @@ struct GlucoseTimelineProvider: TimelineProvider {
 
     /// The stored state, or a newer reading fetched by the complication itself. A newer one
     /// is stored for the watch app too; while the phone's last state is recent, its alarm stays.
-    private static func currentState(now: Date) async -> WatchState? {
+    /// `fetched` tells whether the state is the complication's own fetch.
+    private static func currentState(now: Date) async -> (state: WatchState?, fetched: Bool) {
         let stored = WatchStateStore.load()
         guard StandaloneFetcher.isReadingStale(stored, now: now),
               mayFetch(now: now),
@@ -87,14 +93,14 @@ struct GlucoseTimelineProvider: TimelineProvider {
               var fetched = try? await StandaloneFetcher.fetch(credentials: credentials, base: stored, now: now, timeout: fetchTimeout),
               let newest = fetched.snapshot?.updatedAt,
               newest > (stored?.snapshot?.updatedAt ?? .distantPast)
-        else { return stored }
+        else { return (stored, false) }
         if let stored, now.timeIntervalSince(stored.phoneBuiltAt) < phoneStaleAfter {
             fetched.alarm = stored.alarm
         }
         if let data = fetched.encoded() {
             WatchStateStore.save(data)
         }
-        return fetched
+        return (fetched, true)
     }
 
     /// Spaces the complication's fetches, and records this one.

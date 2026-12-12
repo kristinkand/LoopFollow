@@ -74,4 +74,6 @@ struct WatchCommandReply: Codable, Equatable {
 enum WatchMessageKey {
     /// Watch → phone: asks for the current state; the reply carries `WatchState.contextKey`.
     static let requestState = "requestState"
+    /// Watch → phone: the BG complication's WidgetKit push token, hex, for LF Hub.
+    static let complicationPushToken = "complicationPushToken"
 }

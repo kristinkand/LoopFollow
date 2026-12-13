@@ -6,6 +6,8 @@ import SwiftUI
 /// How fresh the BG complication's reading was, from its own record of each redraw
 /// (`ComplicationStats`): over the last 24 hours, and its day and night parts.
 struct RefreshStatsPage: View {
+    @EnvironmentObject private var session: WatchSession
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let reloads = ComplicationStats.load()
@@ -25,6 +27,9 @@ struct RefreshStatsPage: View {
                         Text("No data yet. The complication records each redraw from this version on; check again in a few hours.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                    }
+                    if let contact = session.state?.contactStats {
+                        contactSection(contact)
                     }
                 }
                 // Keeps the values clear of the page indicator.
@@ -56,6 +61,27 @@ struct RefreshStatsPage: View {
             row("Complication", "\(summary.newReadings[.complication] ?? 0)")
         }
         Divider()
+    }
+
+    /// The BG contact the phone redraws in LF Hub mode: its age when saved on the phone. The watch
+    /// face shows it once the contact has synced, which no app can see.
+    @ViewBuilder
+    private func contactSection(_ stats: ComplicationStats.ContactStats) -> some View {
+        Text("Contact Image")
+            .font(.headline)
+            .padding(.top, 4)
+        Text("As saved on the iPhone; the watch face shows it once the contact has synced.")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+        if let all = stats.all {
+            section("Last 24 h", all, showsSources: false)
+        }
+        if let day = stats.day {
+            section("Day (6–22)", day, showsSources: false)
+        }
+        if let night = stats.night {
+            section("Night (22–6)", night, showsSources: false)
+        }
     }
 
     private func row(_ name: String, _ value: String) -> some View {

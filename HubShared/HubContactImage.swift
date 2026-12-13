@@ -51,6 +51,24 @@ enum HubContactImage {
     }
 
     static let configKey = "lfhubContactConfig"
+    private static let redrawsKey = "lfhubContactRedraws"
+
+    /// Each saved redraw of the BG contact (when, and the time of the reading drawn), kept 48
+    /// hours, for how current the contact was (`ComplicationStats.ContactStats`).
+    static func recordRedraw(readingAt: Date, at now: Date = Date()) {
+        var pairs = (defaults?.array(forKey: redrawsKey) as? [[Double]]) ?? []
+        pairs = pairs.filter { $0.count == 2 && now.timeIntervalSince1970 - $0[0] < 48 * 3600 }
+        pairs.append([now.timeIntervalSince1970, readingAt.timeIntervalSince1970])
+        defaults?.set(pairs, forKey: redrawsKey)
+    }
+
+    /// Oldest first.
+    static func redraws() -> [(at: Date, readingAt: Date)] {
+        ((defaults?.array(forKey: redrawsKey) as? [[Double]]) ?? [])
+            .filter { $0.count == 2 }
+            .map { (at: Date(timeIntervalSince1970: $0[0]), readingAt: Date(timeIntervalSince1970: $0[1])) }
+            .sorted { $0.at < $1.at }
+    }
 
     private static var defaults: UserDefaults? {
         UserDefaults(suiteName: AppGroupID.current())
@@ -154,6 +172,7 @@ enum HubContactImage {
             do {
                 try save(png, name: name, store: store)
                 done.append(type.rawValue)
+                if type == .BG { recordRedraw(readingAt: reading.at) }
             } catch {
                 done.append("\(type.rawValue) failed: \(error.localizedDescription)")
             }

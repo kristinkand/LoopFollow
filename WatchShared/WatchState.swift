@@ -52,6 +52,8 @@ struct WatchState: Codable, Equatable {
     /// Trio's untethered sessions in the last 24 hours (its "Untethered Watch" treatments), oldest first: while one
     /// runs, Trio's Apple Watch app has the pump and loops. Nil from a phone that doesn't send them.
     var untethered: [WatchUntethered]? = nil
+    /// How current the BG contact image was while the phone redraws it in LF Hub mode; nil otherwise.
+    var contactStats: ComplicationStats.ContactStats? = nil
 
     func encoded() -> Data? {
         try? JSONEncoder().encode(self)

@@ -22,7 +22,7 @@ enum ComplicationStats {
         let origin: Origin
     }
 
-    struct Summary: Equatable {
+    struct Summary: Codable, Equatable {
         /// Minutes in the period with a known reading age.
         let minutes: Int
         let averageAgeMinutes: Double
@@ -32,6 +32,28 @@ enum ComplicationStats {
         let longestStaleMinutes: Int
         /// Readings newer than any before, by where they came from.
         let newReadings: [Origin: Int]
+    }
+
+    /// The same figures for the contact image the phone redraws in LF Hub mode, for the last
+    /// 24 hours and their day and night parts, as of its latest redraw.
+    struct ContactStats: Codable, Equatable {
+        var all: Summary?
+        var day: Summary?
+        var night: Summary?
+
+        /// From the redraws (when, and the time of the reading drawn), oldest first; nil without any.
+        static func from(_ redraws: [(at: Date, readingAt: Date)]) -> ContactStats? {
+            guard let end = redraws.last?.at else { return nil }
+            let reloads = redraws.map { Reload(at: $0.at, readingAt: $0.readingAt, origin: .phone) }
+            let start = end.addingTimeInterval(-24 * 3600)
+            // up to a minute past the latest redraw, so it counts too
+            let until = end.addingTimeInterval(60)
+            return ContactStats(
+                all: summary(reloads, from: start, to: until),
+                day: summary(reloads, from: start, to: until, include: { !isNight($0) }),
+                night: summary(reloads, from: start, to: until, include: { isNight($0) })
+            )
+        }
     }
 
     static let freshUnder: TimeInterval = 10 * 60

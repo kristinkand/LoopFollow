@@ -79,7 +79,8 @@ enum WatchStateBuilder {
             remote: remoteConfig(),
             appIcon: AppIconManager.shared.current.rawValue,
             unreliable: unreliable,
-            untethered: untethered
+            untethered: untethered,
+            contactStats: HubModeLimits.contactDrawnByHub ? .from(HubContactImage.redraws()) : nil
         )
     }
 

@@ -168,7 +168,9 @@ enum StandaloneFetcher {
             appIcon: base?.appIcon,
             unreliable: unreliableReadings(treatments, cutoff: cutoff),
             // Dexcom has no treatments: the sessions as last heard from the phone
-            untethered: status == nil && treatments.isEmpty ? base?.untethered : untetheredSessions(treatments, cutoff: cutoff, now: now)
+            untethered: status == nil && treatments.isEmpty ? base?.untethered : untetheredSessions(treatments, cutoff: cutoff, now: now),
+            // the phone's figures, as last heard: the watch's own fetch has none
+            contactStats: base?.contactStats
         )
     }
 

@@ -468,7 +468,7 @@ final class HubClient {
         return [
             storage.units, storage.predictionToLoad, storage.downloadTreatments,
             storage.downloadDays, storage.showYesterdayLine, storage.bgUpdateDelay, storage.infoDisplayItems,
-            storage.persistentNotification, storage.speakBG, storage.speakBGAlways, storage.speakLowBG,
+            storage.persistentNotification, storage.contactEnabled, storage.speakBG, storage.speakBGAlways, storage.speakLowBG,
             storage.speakProactiveLowBG, storage.speakHighBG, storage.speakFastDropDelta, storage.speakLowBGLimit,
             storage.speakHighBGLimit, storage.speakLanguage,
         ]

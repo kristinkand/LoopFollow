@@ -88,7 +88,7 @@ struct BolusView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 Form {
                     CurrentIOBSection()
-                    BolusInProgressSection()
+                    BolusInProgressSection(now: context.date)
 
                     recommendedBlocks(now: context.date)
 

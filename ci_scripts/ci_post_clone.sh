@@ -17,6 +17,9 @@ fi
 {
     echo "LF_DEVELOPMENT_TEAM = $TEAM_ID"
     echo "DEVELOPMENT_TEAM = $TEAM_ID"
+    # the two extensions' Info.plists read MARKETING_VERSION, which the project never sets; a GitHub build's export
+    # fills their version in from the app, Xcode Cloud's doesn't, and App Store Connect refuses the upload (ITMS-90057)
+    echo 'MARKETING_VERSION = $(LOOP_FOLLOW_MARKETING_VERSION)'
 } > LoopFollowConfigOverride.xcconfig
 echo "Xcode Cloud: LoopFollowConfigOverride.xcconfig written with the workflow's team ID"
 

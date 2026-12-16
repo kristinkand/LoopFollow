@@ -12,5 +12,10 @@ if [ -z "$TEAM_ID" ]; then
     echo "error: set the environment variable TEAM_ID in this Xcode Cloud workflow to your Apple Developer team ID"
     exit 1
 fi
-echo "DEVELOPMENT_TEAM = $TEAM_ID" > LoopFollowConfigOverride.xcconfig
+# the targets take their team from LF_DEVELOPMENT_TEAM (DEVELOPMENT_TEAM = $(LF_DEVELOPMENT_TEAM) in the project),
+# and Config.xcconfig's unique_id, which names the bundle identifiers, from DEVELOPMENT_TEAM
+{
+    echo "LF_DEVELOPMENT_TEAM = $TEAM_ID"
+    echo "DEVELOPMENT_TEAM = $TEAM_ID"
+} > LoopFollowConfigOverride.xcconfig
 echo "Xcode Cloud: LoopFollowConfigOverride.xcconfig written with the workflow's team ID"

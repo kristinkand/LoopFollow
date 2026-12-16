@@ -19,3 +19,9 @@ fi
     echo "DEVELOPMENT_TEAM = $TEAM_ID"
 } > LoopFollowConfigOverride.xcconfig
 echo "Xcode Cloud: LoopFollowConfigOverride.xcconfig written with the workflow's team ID"
+
+# LoopFollow doesn't commit Package.resolved (.gitignore), but Xcode Cloud only builds with one (it turns automatic
+# package resolution off). Resolving once here writes LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved,
+# with the newest versions the project allows, as a GitHub build would use.
+xcodebuild -resolvePackageDependencies -workspace LoopFollow.xcworkspace -scheme LoopFollow
+ls -l LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved

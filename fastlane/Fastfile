@@ -138,7 +138,13 @@ platform :ios do
       api_key: api_key,
     )
 
-    current_build_number = previous_build_number + 1
+    # Xcode Cloud builds this app too and counts whole numbers on its own. Taking "highest + 1" here would use up the
+    # number Xcode Cloud gives its next build, and TestFlight would refuse that upload. So this build takes the
+    # in-between number after the newest one: 100 -> 100.1, then 100.1 -> 100.2; Xcode Cloud's next whole number is
+    # higher than all of them. fastlane gives a whole number as an Integer and one with a point as a String.
+    whole, part = previous_build_number.to_s.split(".", 2)
+    current_build_number = part.nil? || part.empty? ? "#{whole}.1" : "#{whole}.#{part.split('.').first.to_i + 1}"
+    UI.message("Build number: #{previous_build_number} in TestFlight, this build #{current_build_number}")
 
     increment_build_number(
       xcodeproj: "#{GITHUB_WORKSPACE}/LoopFollow.xcodeproj",

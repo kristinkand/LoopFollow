@@ -282,8 +282,8 @@ struct TrioTriangle: Shape {
 
 // MARK: - Pump panel (left)
 
-/// Trio's pump panel: reservoir in a capsule and the pod's or cannula's age, each when switched on in
-/// Settings > Information Display.
+/// Trio's pump panel: reservoir in a capsule, the pod's or cannula's age and the sensor's age, each when
+/// switched on in Settings > Information Display.
 struct TrioPumpPanel: View {
     @ObservedObject var infoManager: InfoManager
     @ObservedObject var infoDisplayItems = Storage.shared.infoDisplayItems
@@ -311,7 +311,8 @@ struct TrioPumpPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        // up to four rows (reservoir, watch mode, cannula and sensor age) within the header's 172 points
+        VStack(alignment: .leading, spacing: 14) {
             if let reservoir = value(.pump) {
                 HStack {
                     Image(systemName: "cross.vial.fill")
@@ -351,6 +352,19 @@ struct TrioPumpPanel: View {
                 .padding(.leading, 12)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Cannula age \(age)"))
+            }
+
+            if let sensorAge = value(.sage) {
+                HStack {
+                    Image(systemName: "sensor.tag.radiowaves.forward.fill")
+                    Text(sensorAge)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+                .padding(.leading, 12)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Sensor age \(sensorAge)"))
             }
         }
     }

@@ -5,7 +5,7 @@ import HealthKit
 import SwiftUI
 
 /// The main screen laid out like Trio's Home screen (Settings > General > Trio-Style Home Screen):
-/// pump panel, glucose bubble and loop status at the top, IOB, COB and basal under it, the chart,
+/// pump panel, glucose bubble and loop status and device batteries at the top, IOB, COB and basal under it, the chart,
 /// and at the bottom the running override or temp target and the Time in Range band.
 /// It shows the same values as the classic layout, from the same sources.
 struct TrioStyleHomeView: View {
@@ -359,12 +359,11 @@ struct TrioPumpPanel: View {
 // MARK: - Loop panel (right)
 
 /// Trio's loop status: a ring and the time since the last loop, green, yellow or red by its age,
-/// and the eventual glucose under it.
+/// and the iPhone's and watch's batteries under it.
 struct TrioLoopPanel: View {
     @ObservedObject var infoManager: InfoManager
     @ObservedObject var lastLoopTime = Observable.shared.alertLastLoopTime
     @ObservedObject var isNotLooping = Observable.shared.isNotLooping
-    @ObservedObject var predictionText = Observable.shared.predictionText
 
     /// Trio's `LoopView`: green up to 5 minutes after the loop (plus 30 s lag), yellow to 10, red after.
     static func color(secondsSinceLoop: TimeInterval?, notLooping: Bool) -> Color {
@@ -413,14 +412,6 @@ struct TrioLoopPanel: View {
                         + (isNotLooping.value ? "Not looping" : "Last loop \(Self.ageText(seconds)) ago")
                 ))
             }
-
-            HStack {
-                Image(systemName: "arrow.right.circle")
-                Text(predictionText.value.isEmpty ? "--" : predictionText.value)
-            }
-            .font(.callout).fontWeight(.bold).fontDesign(.rounded)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Eventual glucose \(predictionText.value.isEmpty ? "unknown" : predictionText.value)"))
 
             TrioDeviceBatteries(infoManager: infoManager)
         }

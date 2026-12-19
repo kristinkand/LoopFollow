@@ -5,7 +5,7 @@ import HealthKit
 import SwiftUI
 
 /// The main screen laid out like Trio's Home screen (Settings > General > Trio-Style Home Screen):
-/// pump panel, glucose bubble and loop status at the top, IOB / COB / basal under it, the chart,
+/// pump panel, glucose bubble and loop status at the top, IOB and basal under it, the chart,
 /// and at the bottom the running override or temp target and the Time in Range band.
 /// It shows the same values as the classic layout, from the same sources.
 struct TrioStyleHomeView: View {
@@ -261,9 +261,10 @@ struct TrioTrendArrow: View {
                         .offset(y: 4)
                 }
             }
-            .frame(width: 35, height: 35)
+            // two thirds of Trio's 35 points, its base still on the ring
+            .frame(width: 23, height: 23)
             .rotationEffect(.degrees(90))
-            .offset(x: 85)
+            .offset(x: 79)
     }
 }
 
@@ -281,11 +282,15 @@ struct TrioTriangle: Shape {
 
 // MARK: - Pump panel (left)
 
-/// Trio's pump panel: reservoir in a capsule, pump battery, and the pod's or cannula's age.
+/// Trio's pump panel: reservoir in a capsule and the pod's or cannula's age, each when switched on in
+/// Settings > Information Display.
 struct TrioPumpPanel: View {
     @ObservedObject var infoManager: InfoManager
+    @ObservedObject var infoDisplayItems = Storage.shared.infoDisplayItems
 
+    /// The row's value, when it is switched on in Settings > Information Display and has one.
     private func value(_ type: InfoType) -> String? {
+        guard infoDisplayItems.value.isVisible(type) else { return nil }
         let index = type.rawValue
         guard index < infoManager.tableData.count else { return nil }
         let text = infoManager.tableData[index].value
@@ -305,13 +310,6 @@ struct TrioPumpPanel: View {
         return TrioHomeColors.insulin
     }
 
-    private var batteryColor: Color {
-        guard let percent = number(.pumpBattery) else { return .primary }
-        if percent <= 15 { return TrioHomeColors.loopRed }
-        if percent <= 30 { return TrioHomeColors.loopYellow }
-        return TrioHomeColors.loopGreen
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             if let reservoir = value(.pump) {
@@ -326,17 +324,6 @@ struct TrioPumpPanel: View {
                 .overlay(Capsule().stroke(reservoirColor.opacity(0.4), lineWidth: 2))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Reservoir \(reservoir)"))
-            }
-
-            if let battery = value(.pumpBattery) {
-                HStack {
-                    Image(systemName: "battery.100")
-                        .foregroundStyle(batteryColor)
-                    Text(battery)
-                }
-                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Pump battery \(battery)"))
             }
 
             if let age = value(.cage) {
@@ -417,9 +404,11 @@ struct TrioLoopPanel: View {
 }
 
 /// The looping iPhone's and the Apple Watch's batteries, as Nightscout has them: green, yellow from
-/// 30 % and red from 15 %, with a bolt while charging. Only those Nightscout reports.
+/// 30 % and red from 15 %, with a bolt while charging. Only those Nightscout reports and Settings >
+/// Information Display has switched on.
 struct TrioDeviceBatteries: View {
     @ObservedObject var infoManager: InfoManager
+    @ObservedObject var infoDisplayItems = Storage.shared.infoDisplayItems
 
     private struct Battery: Identifiable {
         let id: String
@@ -433,6 +422,7 @@ struct TrioDeviceBatteries: View {
     private var batteries: [Battery] {
         [(InfoType.battery, "iphone", "iPhone"), (InfoType.watchBattery, "applewatch", "Apple Watch")]
             .compactMap { type, symbol, label in
+                guard infoDisplayItems.value.isVisible(type) else { return nil }
                 let index = type.rawValue
                 guard index < infoManager.tableData.count else { return nil }
                 let row = infoManager.tableData[index]
@@ -478,11 +468,15 @@ struct TrioDeviceBatteries: View {
 
 // MARK: - Meal panel
 
-/// Trio's row under the header: IOB on the left, COB in the middle; here the basal rate on the right.
+/// Trio's row under the header: IOB on the left, here the basal rate on the right, each when switched on in
+/// Settings > Information Display.
 struct TrioMealPanel: View {
     @ObservedObject var infoManager: InfoManager
+    @ObservedObject var infoDisplayItems = Storage.shared.infoDisplayItems
 
+    /// The row's value, when it is switched on in Settings > Information Display and has one.
     private func value(_ type: InfoType) -> String? {
+        guard infoDisplayItems.value.isVisible(type) else { return nil }
         let index = type.rawValue
         guard index < infoManager.tableData.count else { return nil }
         let text = infoManager.tableData[index].value
@@ -490,47 +484,36 @@ struct TrioMealPanel: View {
     }
 
     var body: some View {
-        ZStack {
-            Text((value(.cob) ?? "0") + " g")
-                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
-                .overlay(alignment: .leading) {
-                    Image(systemName: "fork.knife")
-                        .font(.callout)
-                        .foregroundColor(TrioHomeColors.loopYellow)
-                        .alignmentGuide(.leading) { $0.width + 5 }
-                        .accessibilityHidden(true)
-                }
-                .accessibilityLabel(Text("Carbs on board \(value(.cob) ?? "0") g"))
-
-            HStack {
+        HStack {
+            if let iob = value(.iob) {
                 HStack {
                     Image(systemName: "syringe.fill")
                         .foregroundColor(TrioHomeColors.insulin)
-                    Text((value(.iob) ?? "0") + " U")
+                    Text(iob + " U")
                         .fontWeight(.bold).fontDesign(.rounded)
                 }
                 .font(.callout)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Insulin on board \(value(.iob) ?? "0") U"))
-
-                Spacer()
-
-                if let basal = value(.basal) {
-                    HStack {
-                        Image(systemName: "chart.bar.xaxis")
-                            .foregroundColor(TrioHomeColors.insulin)
-                        Text(basal + " U/h")
-                            .fontWeight(.bold).fontDesign(.rounded)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                    }
-                    .font(.callout)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Basal \(basal) units per hour"))
-                }
+                .accessibilityLabel(Text("Insulin on board \(iob) U"))
             }
-            .padding(.horizontal)
+
+            Spacer()
+
+            if let basal = value(.basal) {
+                HStack {
+                    Image(systemName: "chart.bar.xaxis")
+                        .foregroundColor(TrioHomeColors.insulin)
+                    Text(basal + " U/h")
+                        .fontWeight(.bold).fontDesign(.rounded)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .font(.callout)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Basal \(basal) units per hour"))
+            }
         }
+        .padding(.horizontal)
     }
 }
 

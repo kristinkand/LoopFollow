@@ -13,6 +13,7 @@ struct GeneralSettingsView: View {
     @ObservedObject var statsSinceMidnight = Storage.shared.statsSinceMidnight
     @ObservedObject var showSmallGraph = Storage.shared.showSmallGraph
     @ObservedObject var trioStyleHome = Storage.shared.trioStyleHome
+    @ObservedObject var christmasLook = Storage.shared.christmasLook
     @ObservedObject var screenlockSwitchState = Storage.shared.screenlockSwitchState
     @ObservedObject var showDisplayName = Storage.shared.showDisplayName
     @ObservedObject var snoozerEmoji = Storage.shared.snoozerEmoji
@@ -64,6 +65,9 @@ struct GeneralSettingsView: View {
                     }
                 }
                 Toggle("Trio-Style Home Screen", isOn: $trioStyleHome.value)
+                if trioStyleHome.value {
+                    Toggle("Christmas Look", isOn: $christmasLook.value)
+                }
                 Toggle("Display Small Graph", isOn: $showSmallGraph.value)
                 Toggle("Color BG Text", isOn: $colorBGText.value)
                 Toggle("Keep Screen Active", isOn: $screenlockSwitchState.value)

@@ -94,6 +94,8 @@ class Storage {
     var showSmallGraph = StorageValue<Bool>(key: "showSmallGraph", defaultValue: true)
     /// The main screen laid out like Trio's Home screen (`TrioStyleHomeView`).
     var trioStyleHome = StorageValue<Bool>(key: "trioStyleHome", defaultValue: false)
+    /// From 1 December to 6 January, on the Trio-style Home screen: the bubble as a Christmas tree, and snow.
+    var christmasLook = StorageValue<Bool>(key: "christmasLook", defaultValue: true)
     var screenlockSwitchState = StorageValue<Bool>(key: "screenlockSwitchState", defaultValue: true)
     var showDisplayName = StorageValue<Bool>(key: "showDisplayName", defaultValue: false)
     var snoozerEmoji = StorageValue<Bool>(key: "snoozerEmoji", defaultValue: false)
@@ -373,6 +375,7 @@ class Storage {
         useIFCC.reload()
         showSmallGraph.reload()
         trioStyleHome.reload()
+        christmasLook.reload()
         screenlockSwitchState.reload()
         showDisplayName.reload()
         snoozerEmoji.reload()

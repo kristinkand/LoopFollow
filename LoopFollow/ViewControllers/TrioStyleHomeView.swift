@@ -14,17 +14,25 @@ struct TrioStyleHomeView: View {
     @ObservedObject var statsModel: StatsDisplayModel
 
     @ObservedObject var showStats = Storage.shared.showStats
+    @ObservedObject var christmasLook = Storage.shared.christmasLook
 
     var onRefresh: (() -> Void)?
     var onStatsTap: (() -> Void)?
     var onHubBannerTap: (() -> Void)?
 
     var body: some View {
+        // the season is checked each minute, so the look comes and goes on its own
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            content(christmas: christmasLook.value && ChristmasSeason.isNow(context.date))
+        }
+    }
+
+    private func content(christmas: Bool) -> some View {
         VStack(spacing: 0) {
             HubStatusBanner { onHubBannerTap?() }
 
             ScrollView {
-                header
+                header(christmas: christmas)
                     .frame(height: TrioHomeLayout.headerHeight)
             }
             .frame(height: TrioHomeLayout.headerHeight)
@@ -47,17 +55,23 @@ struct TrioStyleHomeView: View {
             }
             .padding(.vertical, TrioHomeLayout.bottomZonePadding)
         }
+        .background {
+            if christmas {
+                SnowfallView()
+                    .ignoresSafeArea()
+            }
+        }
     }
 
-    private var header: some View {
+    private func header(christmas: Bool) -> some View {
         HStack(alignment: .center, spacing: 0) {
             TrioPumpPanel(infoManager: infoManager)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            TrioGlucoseBubble()
+            TrioGlucoseBubble(christmas: christmas)
                 .frame(width: 130)
 
-            TrioLoopPanel()
+            TrioLoopPanel(infoManager: infoManager)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 20)
@@ -110,8 +124,24 @@ struct TrioGlucoseBubble: View {
     @ObservedObject var deltaText = Observable.shared.deltaText
     @ObservedObject var minAgoText = Observable.shared.minAgoText
     @ObservedObject var retro = RetroSelection.shared
+    @ObservedObject var bg = Observable.shared.bg
+    @ObservedObject var lowLine = Storage.shared.lowLine
+    @ObservedObject var highLine = Storage.shared.highLine
+
+    /// Christmas look: the bubble is a tree in the glucose's color (the trend arrow stays).
+    var christmas: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
+
+    /// The tree's color, as Trio's: green in range, the BG text's color outside it, grey without a fresh reading.
+    private func treeColor(stale: Bool, snapshotColor: Color?) -> Color {
+        if let snapshotColor { return snapshotColor }
+        guard !stale, let mgdl = bg.value else { return .gray }
+        if Double(mgdl) > lowLine.value, Double(mgdl) < highLine.value {
+            return Color(red: 0.13, green: 0.55, blue: 0.27)
+        }
+        return bgTextColor.value
+    }
 
     /// LoopFollow's arrow text, as `MainViewController.bgDirectionGraphic` writes it.
     static func rotation(for arrow: String) -> Double? {
@@ -134,26 +164,37 @@ struct TrioGlucoseBubble: View {
         let arrow = snapshot?.directionText ?? directionText.value
         let rotation = Self.rotation(for: arrow)
         let isStale = snapshot == nil && bgStale.value
+        let tree = treeColor(stale: isStale, snapshotColor: snapshot?.bgColor)
 
         ZStack {
             Circle()
-                .fill(TrioHomeColors.arrow)
+                .fill(christmas ? tree : TrioHomeColors.arrow)
                 .frame(width: 124, height: 124)
                 .blur(radius: 24)
                 .opacity(colorScheme == .dark ? 0.32 : 0.20)
 
-            ZStack {
-                Group {
-                    ring
-                    if let rotation, !isStale {
-                        TrioTrendArrow(cutouts: Self.cutouts(for: arrow))
-                            .rotationEffect(.degrees(rotation))
-                    }
+            if christmas {
+                ChristmasTreeView(color: tree)
+                if let rotation, !isStale {
+                    TrioTrendArrow(cutouts: Self.cutouts(for: arrow))
+                        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.75 : 0.33), radius: 3)
+                        .rotationEffect(.degrees(rotation))
+                        .animation(.default, value: rotation)
                 }
-                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.75 : 0.33), radius: colorScheme == .dark ? 5 : 3)
-                ring
+            } else {
+                ZStack {
+                    Group {
+                        ring
+                        if let rotation, !isStale {
+                            TrioTrendArrow(cutouts: Self.cutouts(for: arrow))
+                                .rotationEffect(.degrees(rotation))
+                        }
+                    }
+                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.75 : 0.33), radius: colorScheme == .dark ? 5 : 3)
+                    ring
+                }
+                .animation(.default, value: rotation)
             }
-            .animation(.default, value: rotation)
 
             VStack(spacing: 2) {
                 if isStale {
@@ -162,8 +203,8 @@ struct TrioGlucoseBubble: View {
                         .foregroundStyle(.secondary)
                 } else {
                     Text(snapshot?.bgText ?? bgText.value)
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                        .foregroundStyle(snapshot?.bgColor ?? bgTextColor.value)
+                        .font(.system(size: christmas ? 34 : 40, weight: .bold, design: .rounded))
+                        .foregroundStyle(christmas ? Color.white : (snapshot?.bgColor ?? bgTextColor.value))
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: 110)
@@ -172,12 +213,17 @@ struct TrioGlucoseBubble: View {
                     Text(snapshot?.timeText ?? Self.shortAge(minAgoText.value))
                     Text(snapshot?.deltaText ?? deltaText.value)
                 }
-                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
-                .foregroundStyle(colorScheme == .dark ? Color.white.opacity(0.9) : Color.secondary)
+                .font(christmas ? .caption : .callout).fontWeight(.bold).fontDesign(.rounded)
+                .foregroundStyle(
+                    christmas ? Color.white : (colorScheme == .dark ? Color.white.opacity(0.9) : Color.secondary)
+                )
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-                .frame(maxWidth: 110)
+                .frame(maxWidth: christmas ? 80 : 110)
             }
+            // on the tree the value is white, the tree carries the color
+            .shadow(color: christmas ? Color.black.opacity(0.6) : .clear, radius: christmas ? 2 : 0)
+            .offset(y: christmas ? 8 : 0)
         }
         .scaleEffect(0.9)
         .accessibilityElement(children: .ignore)
@@ -314,6 +360,7 @@ struct TrioPumpPanel: View {
 /// Trio's loop status: a ring and the time since the last loop, green, yellow or red by its age,
 /// and the eventual glucose under it.
 struct TrioLoopPanel: View {
+    @ObservedObject var infoManager: InfoManager
     @ObservedObject var lastLoopTime = Observable.shared.alertLastLoopTime
     @ObservedObject var isNotLooping = Observable.shared.isNotLooping
     @ObservedObject var predictionText = Observable.shared.predictionText
@@ -363,6 +410,68 @@ struct TrioLoopPanel: View {
             .font(.callout).fontWeight(.bold).fontDesign(.rounded)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Eventual glucose \(predictionText.value.isEmpty ? "unknown" : predictionText.value)"))
+
+            TrioDeviceBatteries(infoManager: infoManager)
+        }
+    }
+}
+
+/// The looping iPhone's and the Apple Watch's batteries, as Nightscout has them: green, yellow from
+/// 30 % and red from 15 %, with a bolt while charging. Only those Nightscout reports.
+struct TrioDeviceBatteries: View {
+    @ObservedObject var infoManager: InfoManager
+
+    private struct Battery: Identifiable {
+        let id: String
+        let symbol: String
+        let label: String
+        let percent: Double?
+        let text: String
+        let charging: Bool
+    }
+
+    private var batteries: [Battery] {
+        [(InfoType.battery, "iphone", "iPhone"), (InfoType.watchBattery, "applewatch", "Apple Watch")]
+            .compactMap { type, symbol, label in
+                let index = type.rawValue
+                guard index < infoManager.tableData.count else { return nil }
+                let row = infoManager.tableData[index]
+                guard !row.value.isEmpty else { return nil }
+                let charging = row.value.contains("⚡")
+                let text = row.value.replacingOccurrences(of: "⚡️", with: "").replacingOccurrences(of: "⚡", with: "")
+                    .trimmingCharacters(in: .whitespaces)
+                return Battery(id: label, symbol: symbol, label: label, percent: row.numericValue, text: text, charging: charging)
+            }
+    }
+
+    private static func color(_ percent: Double?) -> Color {
+        guard let percent else { return .secondary }
+        if percent <= 15 { return TrioHomeColors.loopRed }
+        if percent <= 30 { return TrioHomeColors.loopYellow }
+        return TrioHomeColors.loopGreen
+    }
+
+    var body: some View {
+        if !batteries.isEmpty {
+            HStack(spacing: 10) {
+                ForEach(batteries) { battery in
+                    HStack(spacing: 3) {
+                        Image(systemName: battery.symbol)
+                            .foregroundStyle(Self.color(battery.percent))
+                        if battery.charging {
+                            Image(systemName: "bolt.fill")
+                                .font(.caption2)
+                                .foregroundStyle(TrioHomeColors.loopYellow)
+                        }
+                        Text(battery.text)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("\(battery.label) battery \(battery.text)\(battery.charging ? ", charging" : "")"))
+                }
+            }
+            .font(.footnote).fontWeight(.bold).fontDesign(.rounded)
         }
     }
 }

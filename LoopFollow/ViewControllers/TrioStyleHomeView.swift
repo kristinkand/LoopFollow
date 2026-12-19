@@ -5,7 +5,7 @@ import HealthKit
 import SwiftUI
 
 /// The main screen laid out like Trio's Home screen (Settings > General > Trio-Style Home Screen):
-/// pump panel, glucose bubble and loop status at the top, IOB and basal under it, the chart,
+/// pump panel, glucose bubble and loop status at the top, IOB, COB and basal under it, the chart,
 /// and at the bottom the running override or temp target and the Time in Range band.
 /// It shows the same values as the classic layout, from the same sources.
 struct TrioStyleHomeView: View {
@@ -468,8 +468,8 @@ struct TrioDeviceBatteries: View {
 
 // MARK: - Meal panel
 
-/// Trio's row under the header: IOB on the left, here the basal rate on the right, each when switched on in
-/// Settings > Information Display.
+/// Trio's row under the header: IOB on the left, COB in the middle, here the basal rate on the right, each
+/// when switched on in Settings > Information Display.
 struct TrioMealPanel: View {
     @ObservedObject var infoManager: InfoManager
     @ObservedObject var infoDisplayItems = Storage.shared.infoDisplayItems
@@ -484,6 +484,26 @@ struct TrioMealPanel: View {
     }
 
     var body: some View {
+        ZStack {
+            // as Trio: the carb value on the row's midline, the icon hanging off it
+            if let cob = value(.cob) {
+                Text(cob + " g")
+                    .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+                    .overlay(alignment: .leading) {
+                        Image(systemName: "fork.knife")
+                            .font(.callout)
+                            .foregroundColor(TrioHomeColors.loopYellow)
+                            .alignmentGuide(.leading) { $0.width + 5 }
+                            .accessibilityHidden(true)
+                    }
+                    .accessibilityLabel(Text("Carbs on board \(cob) g"))
+            }
+
+            row
+        }
+    }
+
+    private var row: some View {
         HStack {
             if let iob = value(.iob) {
                 HStack {

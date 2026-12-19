@@ -19,6 +19,7 @@ struct MainHomeView: View {
     @ObservedObject var url = Storage.shared.url
     @ObservedObject var graphTimeZoneEnabled = Storage.shared.graphTimeZoneEnabled
     @ObservedObject var graphTimeZoneIdentifier = Storage.shared.graphTimeZoneIdentifier
+    @ObservedObject var trioStyleHome = Storage.shared.trioStyleHome
 
     var onRefresh: (() -> Void)?
     var onStatsTap: (() -> Void)?
@@ -39,10 +40,21 @@ struct MainHomeView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HubStatusBanner { onHubBannerTap?() }
+        if trioStyleHome.value {
+            TrioStyleHomeView(
+                chartModel: chartModel,
+                infoManager: infoManager,
+                statsModel: statsModel,
+                onRefresh: onRefresh,
+                onStatsTap: onStatsTap,
+                onHubBannerTap: onHubBannerTap
+            )
+        } else {
+            VStack(spacing: 0) {
+                HubStatusBanner { onHubBannerTap?() }
 
-            homeContent
+                homeContent
+            }
         }
     }
 

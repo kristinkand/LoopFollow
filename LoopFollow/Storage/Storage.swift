@@ -92,6 +92,8 @@ class Storage {
     var statsSinceMidnight = StorageValue<Bool>(key: "statsSinceMidnight", defaultValue: false)
     var useIFCC = StorageValue<Bool>(key: "useIFCC", defaultValue: false)
     var showSmallGraph = StorageValue<Bool>(key: "showSmallGraph", defaultValue: true)
+    /// The main screen laid out like Trio's Home screen (`TrioStyleHomeView`).
+    var trioStyleHome = StorageValue<Bool>(key: "trioStyleHome", defaultValue: false)
     var screenlockSwitchState = StorageValue<Bool>(key: "screenlockSwitchState", defaultValue: true)
     var showDisplayName = StorageValue<Bool>(key: "showDisplayName", defaultValue: false)
     var snoozerEmoji = StorageValue<Bool>(key: "snoozerEmoji", defaultValue: false)
@@ -370,6 +372,7 @@ class Storage {
         statsSinceMidnight.reload()
         useIFCC.reload()
         showSmallGraph.reload()
+        trioStyleHome.reload()
         screenlockSwitchState.reload()
         showDisplayName.reload()
         snoozerEmoji.reload()

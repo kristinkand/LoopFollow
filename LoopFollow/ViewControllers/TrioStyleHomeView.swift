@@ -326,6 +326,20 @@ struct TrioPumpPanel: View {
                 .accessibilityLabel(Text("Reservoir \(reservoir)"))
             }
 
+            // as Trio's pump panel while the watch has the pump: "since" the watch took it
+            if let since = value(.untethered) {
+                HStack {
+                    Image(systemName: "applewatch")
+                    Text(since)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .font(.callout).fontWeight(.bold).fontDesign(.rounded)
+                .foregroundStyle(.secondary)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Watch mode \(since)"))
+            }
+
             if let age = value(.cage) {
                 HStack {
                     Image(systemName: "hourglass")
@@ -362,6 +376,12 @@ struct TrioLoopPanel: View {
         return TrioHomeColors.loopRed
     }
 
+    /// Trio's watch mode is running (the Watch Mode row has a value), whether or not that row is shown.
+    private var inWatchMode: Bool {
+        let index = InfoType.untethered.rawValue
+        return index < infoManager.tableData.count && !infoManager.tableData[index].value.isEmpty
+    }
+
     static func ageText(_ seconds: TimeInterval?) -> String {
         guard let seconds, seconds < 24 * 3600 else { return "--" }
         let minutes = Int(max(seconds, 0) / 60)
@@ -376,7 +396,8 @@ struct TrioLoopPanel: View {
                 let seconds = lastLoopTime.value.map { context.date.timeIntervalSince1970 - $0 }
                 let color = Self.color(secondsSinceLoop: seconds, notLooping: isNotLooping.value)
                 HStack(alignment: .center) {
-                    Image(systemName: "circle")
+                    // as Trio's loop status in watch mode: the watch in place of the ring
+                    Image(systemName: inWatchMode ? "applewatch" : "circle")
                     Text(isNotLooping.value ? "Not looping" : Self.ageText(seconds))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
@@ -387,7 +408,10 @@ struct TrioLoopPanel: View {
                 .padding(.horizontal, 10)
                 .overlay(Capsule().stroke(color.opacity(0.4), lineWidth: 2))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(isNotLooping.value ? "Not looping" : "Last loop \(Self.ageText(seconds)) ago"))
+                .accessibilityLabel(Text(
+                    (inWatchMode ? "Watch mode, " : "")
+                        + (isNotLooping.value ? "Not looping" : "Last loop \(Self.ageText(seconds)) ago")
+                ))
             }
 
             HStack {

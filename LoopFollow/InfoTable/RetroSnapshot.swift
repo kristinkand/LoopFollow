@@ -162,6 +162,7 @@ extension MainViewController {
             }
             set(.recBolus, sample.recommendedBolus.map { InsulinFormatter.shared.string($0) }, sample.recommendedBolus)
             set(.battery, sample.uploaderBattery.map { String(format: "%.0f", $0) + "%" }, sample.uploaderBattery)
+            set(.watchBattery, sample.watchBattery.map { String(format: "%.0f", $0) + "%" }, sample.watchBattery)
             set(.pumpBattery, sample.pumpBattery.map { String(format: "%.0f", $0) + "%" }, sample.pumpBattery)
             set(.pump, sample.reservoir.map { String(format: "%.0f", $0) + "U" }, sample.reservoir)
             set(.autosens, sample.sensitivityRatio.map { String(format: "%.0f", $0 * 100) + "%" })

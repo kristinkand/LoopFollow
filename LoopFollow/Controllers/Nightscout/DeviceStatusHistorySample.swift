@@ -32,6 +32,8 @@ struct DeviceStatusHistorySample: Codable, Equatable {
     var reservoir: Double?
     var pumpBattery: Double?
     var uploaderBattery: Double?
+    /// Trio's watch mode: the Apple Watch's battery (`watchBattery`), when the record has it.
+    var watchBattery: Double?
     /// Loop's active override, as reported in the record.
     var loopOverride: LoopOverride?
 
@@ -124,6 +126,7 @@ enum DeviceStatusHistoryParser {
             sample.pumpBattery = number((pump["battery"] as? [String: Any])?["percent"])
         }
         sample.uploaderBattery = number((record["uploader"] as? [String: Any])?["battery"])
+        sample.watchBattery = number((record["watchBattery"] as? [String: Any])?["battery"])
     }
 
     /// `openaps.iob` is a dictionary on Trio/AAPS and an array of projections on

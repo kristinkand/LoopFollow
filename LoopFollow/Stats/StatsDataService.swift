@@ -45,7 +45,9 @@ class StatsDataService {
         daysToAnalyze = daysBetween + 1
     }
 
-    func ensureDataAvailable(onProgress: @escaping () -> Void, completion: @escaping () -> Void) {
+    /// `forceFetch`: fetch again even when enough data is cached (today's statistics, whose newest readings and
+    /// treatments the cache doesn't have yet).
+    func ensureDataAvailable(forceFetch: Bool = false, onProgress: @escaping () -> Void, completion: @escaping () -> Void) {
         guard let mainVC = mainViewController else {
             completion()
             return
@@ -65,9 +67,9 @@ class StatsDataService {
         let basalDataCount = mainVC.statsBasalData.filter { $0.date >= cutoffTime && $0.date <= endTime }.count
 
         let minExpectedBGEntries = max(daysToAnalyze * 6, 12)
-        let hasEnoughBGData = bgDataCount >= minExpectedBGEntries && (oldestBG ?? endTime) <= cutoffTime + (24 * 60 * 60)
+        let hasEnoughBGData = !forceFetch && bgDataCount >= minExpectedBGEntries && (oldestBG ?? endTime) <= cutoffTime + (24 * 60 * 60)
         let minExpectedTreatmentEntries = max(daysToAnalyze, 1)
-        let hasEnoughTreatmentData = (bolusDataCount + carbDataCount + basalDataCount) >= minExpectedTreatmentEntries &&
+        let hasEnoughTreatmentData = !forceFetch && (bolusDataCount + carbDataCount + basalDataCount) >= minExpectedTreatmentEntries &&
             (oldestBolus ?? endTime) <= cutoffTime + (24 * 60 * 60) &&
             (oldestCarb ?? endTime) <= cutoffTime + (24 * 60 * 60) &&
             (oldestBasal ?? endTime) <= cutoffTime + (24 * 60 * 60)

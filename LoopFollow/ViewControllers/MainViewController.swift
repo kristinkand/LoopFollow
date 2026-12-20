@@ -597,6 +597,8 @@ class MainViewController: UIViewController, UNUserNotificationCenterDelegate {
     }
 
     @objc private func statsViewTapped() {
+        // As in Trio: the statistics bar opens today's statistics
+        StatsDateRange.openTodayNext = true
         #if !targetEnvironment(macCatalyst)
             let orderedItems = Storage.shared.orderedTabBarItems()
             if let statsIndex = orderedItems.firstIndex(of: .stats) {

@@ -14,4 +14,14 @@ enum StatsDateRange {
         let start = calendar.date(byAdding: .day, value: -(days - 1), to: endDayStart) ?? endDayStart
         return (start: calendar.startOfDay(for: start), end: end)
     }
+
+    /// Today so far: from midnight to now.
+    static func today() -> (start: Date, end: Date) {
+        let now = Date()
+        return (start: dateTimeUtils.displayCalendar().startOfDay(for: now), end: now)
+    }
+
+    /// Set by a tap on the Home screen's statistics bar: the statistics page opens on today, as in Trio.
+    /// Read once, by the page's next appearance (main thread only).
+    static var openTodayNext = false
 }

@@ -40,6 +40,11 @@ struct DateRangePicker: View {
         StatsDateRange.lastComplete(days: 1).end
     }
 
+    /// Today so far (from the Home screen's statistics bar or the Today button)
+    private var showsToday: Bool {
+        dateTimeUtils.displayCalendar().isDateInToday(startDate)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Button(action: {
@@ -58,7 +63,7 @@ struct DateRangePicker: View {
                             .font(.subheadline)
                             .foregroundColor(.primary)
 
-                        Text("(\(dayCount) days)")
+                        Text(showsToday ? "(Today)" : "(\(dayCount) days)")
                             .font(.caption2)
                             .foregroundColor(.secondary)
                     }
@@ -138,6 +143,8 @@ struct DateRangePicker: View {
                                 .background(Color.secondary.opacity(0.15))
                                 .cornerRadius(6)
                             }
+                            // today runs up to now
+                            .disabled(showsToday)
                         }
                     }
                     .padding(.top, 8)
@@ -161,7 +168,7 @@ struct DateRangePicker: View {
                         DatePicker(
                             "Select End Date",
                             selection: $endDate,
-                            in: startDate ... lastFullDay,
+                            in: startDate ... max(startDate, lastFullDay),
                             displayedComponents: [.date]
                         )
                         .datePickerStyle(.graphical)
@@ -177,6 +184,14 @@ struct DateRangePicker: View {
                     Divider()
 
                     HStack(spacing: 8) {
+                        QuickSelectButton(title: "Today") {
+                            let range = StatsDateRange.today()
+                            startDate = range.start
+                            endDate = range.end
+                            showStartDatePicker = false
+                            showEndDatePicker = false
+                            onDateChange()
+                        }
                         QuickSelectButton(title: "7d") {
                             setDateRange(days: 7)
                         }

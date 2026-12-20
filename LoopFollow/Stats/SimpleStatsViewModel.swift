@@ -153,6 +153,22 @@ class SimpleStatsViewModel: ObservableObject {
     ) -> (totalBasal: Double, daysWithData: Int, totalPositiveAdjustment: Double, totalNegativeAdjustment: Double) {
         let cutoffTime = dataService.startDate.timeIntervalSince1970
         let endTime = dataService.endDate.timeIntervalSince1970
+        let sortedProfile = basalProfile.sorted { $0.timeAsSeconds < $1.timeAsSeconds }
+
+        // Today so far: the scheduled basal up to now, not the whole day's, or the actual basal and the
+        // total daily dose would count the hours still to come
+        var scheduledToday: Double?
+        if !sortedProfile.isEmpty, dateTimeUtils.displayCalendar().isDateInToday(dataService.startDate) {
+            var days = DayStartCache(calendar: dateTimeUtils.displayCalendar())
+            let end = min(endTime, Date().timeIntervalSince1970)
+            scheduledToday = -calculateAdjustmentForTempBasal(
+                tempRate: 0,
+                startTime: cutoffTime,
+                endTime: end,
+                sortedProfile: sortedProfile,
+                days: &days
+            )
+        }
 
         // Filter temp basals to the analysis period
         let relevantTempBasals = tempBasals.filter { tempBasal in
@@ -162,14 +178,13 @@ class SimpleStatsViewModel: ObservableObject {
 
         guard !relevantTempBasals.isEmpty else {
             // No temp basals - return programmed basal for the period
-            return (dailyProgrammedBasal, dataService.daysToAnalyze, 0.0, 0.0)
+            return (scheduledToday ?? dailyProgrammedBasal, dataService.daysToAnalyze, 0.0, 0.0)
         }
 
         // Set up once for all temp basals: a long period holds tens of thousands of them
         // (one every 5 minutes), and building the calendar, sorting the profile and finding
         // midnight for each one kept the main thread busy long enough for the watchdog to end
         // the app (0x8BADF00D, 2026-10-28).
-        let sortedProfile = basalProfile.sorted { $0.timeAsSeconds < $1.timeAsSeconds }
         var days = DayStartCache(calendar: dateTimeUtils.displayCalendar())
 
         // Calculate total adjustment from all temp basals
@@ -210,7 +225,7 @@ class SimpleStatsViewModel: ObservableObject {
         let daysWithData = min(uniqueDays.count, dataService.daysToAnalyze)
 
         // Actual = Programmed + Adjustments
-        let totalActualBasal = (dailyProgrammedBasal * Double(daysWithData)) + totalAdjustment
+        let totalActualBasal = (scheduledToday ?? dailyProgrammedBasal * Double(daysWithData)) + totalAdjustment
 
         return (totalActualBasal, daysWithData, totalPositiveAdjustment, totalNegativeAdjustment)
     }

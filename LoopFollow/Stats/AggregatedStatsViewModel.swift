@@ -43,9 +43,10 @@ class AggregatedStatsViewModel: ObservableObject {
         updateDateRange(start: range.start, end: range.end, completion: completion)
     }
 
-    func updateDateRange(start: Date, end: Date, completion: @escaping () -> Void = {}) {
+    func updateDateRange(start: Date, end: Date, forceFetch: Bool = false, completion: @escaping () -> Void = {}) {
         dataService.updateDateRange(start: start, end: end)
         dataService.ensureDataAvailable(
+            forceFetch: forceFetch,
             onProgress: {},
             completion: {
                 self.calculateStats()

@@ -16,6 +16,11 @@ struct AggregatedStatsView: View {
     @State private var loadingError = false
     @State private var loadingTimer: Timer?
     @State private var timeoutTimer: Timer?
+    /// Today so far, kept current: each load starts from midnight again and runs up to now.
+    @State private var followsToday = false
+    /// A statistics tab stays alive behind the others: today's refresh runs only while it shows
+    @State private var isVisible = false
+    private let todayTimer = Timer.publish(every: 5 * 60, on: .main, in: .common).autoconnect()
 
     init(viewModel: AggregatedStatsViewModel, onDismiss: (() -> Void)? = nil) {
         self.viewModel = viewModel
@@ -41,11 +46,8 @@ struct AggregatedStatsView: View {
                         endDate: $endDate,
                         availability: viewModel.dataAvailability,
                         onDateChange: {
-                            loadingError = false
-                            isLoadingData = true
-                            viewModel.updateDateRange(start: startDate, end: endDate) {
-                                isLoadingData = false
-                            }
+                            followsToday = dateTimeUtils.displayCalendar().isDateInToday(startDate)
+                            loadStats()
                         }
                     )
                     .padding(.horizontal)
@@ -108,20 +110,22 @@ struct AggregatedStatsView: View {
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button("Refresh") {
-                    loadingError = false
-                    isLoadingData = true
-                    viewModel.updateDateRange(start: startDate, end: endDate) {
-                        isLoadingData = false
-                    }
+                    loadStats()
                 }
             }
         }
         .onAppear {
-            loadingError = false
-            isLoadingData = true
-            viewModel.updateDateRange(start: startDate, end: endDate) {
-                isLoadingData = false
+            isVisible = true
+            if StatsDateRange.openTodayNext {
+                StatsDateRange.openTodayNext = false
+                followsToday = true
             }
+            loadStats()
+        }
+        .onReceive(todayTimer) { _ in
+            // today's statistics follow the new readings, as in Trio
+            guard followsToday, isVisible, !isLoadingData else { return }
+            loadStats()
         }
         .onChange(of: isLoadingData) { newValue in
             if newValue {
@@ -150,6 +154,7 @@ struct AggregatedStatsView: View {
             }
         }
         .onDisappear {
+            isVisible = false
             loadingTimer?.invalidate()
             loadingTimer = nil
             timeoutTimer?.invalidate()
@@ -175,6 +180,20 @@ struct AggregatedStatsView: View {
         }
         .onReceive(Storage.shared.timeInRangeModeRaw.$value) { _ in
             viewModel.tirStats.calculateTIR()
+        }
+    }
+
+    /// Loads the chosen range; for today, from midnight to now, fetched again (the cache lacks the newest data).
+    private func loadStats() {
+        if followsToday {
+            let range = StatsDateRange.today()
+            startDate = range.start
+            endDate = range.end
+        }
+        loadingError = false
+        isLoadingData = true
+        viewModel.updateDateRange(start: startDate, end: endDate, forceFetch: followsToday) {
+            isLoadingData = false
         }
     }
 

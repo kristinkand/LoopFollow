@@ -16,6 +16,8 @@ struct RetroSnapshot: Equatable {
     let timeText: String
     let bgText: String
     let bgColor: Color
+    /// The reading at the scrubbed time, in mg/dL (the Trio-style Christmas tree takes its color from it).
+    let mgdl: Int?
     let directionText: String
     let deltaText: String
     let predictionText: String
@@ -95,11 +97,13 @@ extension MainViewController {
         // BG, direction and delta of the reading at the scrub position.
         var bgText = "—"
         var bgColor = Color.primary
+        var mgdl: Int?
         var directionText = ""
         var deltaText = ""
         // Scrub positions on a reading carry its exact time; slots without one show no BG.
         if let index = bgData.lastIndex(where: { abs($0.date - time) <= 30 }) {
             let reading = bgData[index]
+            mgdl = reading.sgv
             if reading.sgv <= globalVariables.minDisplayGlucose {
                 bgText = "LOW"
             } else if reading.sgv >= globalVariables.maxDisplayGlucose {
@@ -131,6 +135,7 @@ extension MainViewController {
             timeText: chartModel.pillTimeString(for: date),
             bgText: bgText,
             bgColor: bgColor,
+            mgdl: mgdl,
             directionText: directionText,
             deltaText: deltaText,
             predictionText: predictionText,

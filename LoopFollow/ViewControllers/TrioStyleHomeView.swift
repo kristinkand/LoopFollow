@@ -133,14 +133,15 @@ struct TrioGlucoseBubble: View {
 
     @Environment(\.colorScheme) private var colorScheme
 
-    /// The tree's color, as Trio's: green in range, the BG text's color outside it, grey without a fresh reading.
-    private func treeColor(stale: Bool, snapshotColor: Color?) -> Color {
-        if let snapshotColor { return snapshotColor }
-        guard !stale, let mgdl = bg.value else { return .gray }
-        if Double(mgdl) > lowLine.value, Double(mgdl) < highLine.value {
-            return Color(red: 0.13, green: 0.55, blue: 0.27)
-        }
-        return bgTextColor.value
+    /// The tree's color, as Trio's: green in range, red below it, yellow above it, grey without a reading.
+    /// From the glucose itself, live or scrubbed: the BG text's color is white or black with "Color BG Text"
+    /// off, and so was the tree, with the white value and time on it unreadable (a scrubbed reading's color
+    /// is that too).
+    private func treeColor(mgdl: Int?) -> Color {
+        guard let mgdl else { return .gray }
+        if Double(mgdl) <= lowLine.value { return TrioHomeColors.loopRed }
+        if Double(mgdl) >= highLine.value { return TrioHomeColors.loopYellow }
+        return Color(red: 0.13, green: 0.55, blue: 0.27)
     }
 
     /// LoopFollow's arrow text, as `MainViewController.bgDirectionGraphic` writes it.
@@ -164,7 +165,7 @@ struct TrioGlucoseBubble: View {
         let arrow = snapshot?.directionText ?? directionText.value
         let rotation = Self.rotation(for: arrow)
         let isStale = snapshot == nil && bgStale.value
-        let tree = treeColor(stale: isStale, snapshotColor: snapshot?.bgColor)
+        let tree = treeColor(mgdl: snapshot.map { $0.mgdl } ?? (isStale ? nil : bg.value))
 
         ZStack {
             Circle()

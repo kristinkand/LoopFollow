@@ -42,6 +42,7 @@ struct MealView: View {
     enum AlertType {
         case confirmMeal
         case bolusInProgress
+        case recentBolus
         case statusSuccess
         case statusFailure
         case validationError
@@ -174,6 +175,11 @@ struct MealView: View {
                                 {
                                     alertMessage = BolusInProgress.alertMessage(estimate)
                                     alertType = .bolusInProgress
+                                } else if bolusAmount.doubleValue(for: .internationalUnit()) > 0,
+                                          let recent = RecentBolus.current()
+                                {
+                                    alertMessage = RecentBolus.alertMessage(recent)
+                                    alertType = .recentBolus
                                 } else {
                                     alertType = .confirmMeal
                                 }
@@ -290,13 +296,31 @@ struct MealView: View {
                         }),
                         secondaryButton: .cancel()
                     )
+                case .recentBolus:
+                    return Alert(
+                        title: Text("Recent Bolus"),
+                        message: Text(alertMessage ?? ""),
+                        primaryButton: .destructive(Text("Send Another"), action: {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                alertType = .confirmMeal
+                                showAlert = true
+                            }
+                        }),
+                        secondaryButton: .cancel()
+                    )
                 case .bolusInProgress:
                     return Alert(
                         title: Text("Bolus Probably Still Running"),
                         message: Text(alertMessage ?? ""),
                         primaryButton: .destructive(Text("Send Anyway"), action: {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                alertType = .confirmMeal
+                                // and a bolus from the last 15 minutes other than the running one
+                                if let recent = RecentBolus.current(excluding: BolusInProgress.current()?.start) {
+                                    alertMessage = RecentBolus.alertMessage(recent)
+                                    alertType = .recentBolus
+                                } else {
+                                    alertType = .confirmMeal
+                                }
                                 showAlert = true
                             }
                         }),

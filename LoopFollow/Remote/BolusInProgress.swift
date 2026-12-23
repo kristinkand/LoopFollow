@@ -49,3 +49,56 @@ enum BolusInProgress {
         return String(format: "%d:%02d", seconds / 60, seconds % 60)
     }
 }
+
+/// A bolus in Nightscout from the last 15 minutes, asked about before another
+/// one goes out: "3.45 U was given at 6:52 (3 min ago). Send another bolus?".
+/// Trio's watch mode, 22 December: a breakfast bolus from the parent's phone
+/// reached Nightscout minutes late and LoopFollow warned of a missed bolus, so
+/// a follower could easily have sent a second one. Only manual boluses, not
+/// SMBs or external insulin.
+enum RecentBolus {
+    struct Recent: Equatable {
+        /// The newest one.
+        let date: Date
+        let units: Double
+        /// All of them in the window.
+        let count: Int
+        let total: Double
+    }
+
+    static let window: TimeInterval = 15 * 60
+
+    static func recent(boluses: [(date: Date, units: Double)], now: Date) -> Recent? {
+        let inWindow = boluses.filter {
+            $0.units > 0 && $0.date <= now.addingTimeInterval(BolusInProgress.futureTolerance)
+                && now.timeIntervalSince($0.date) <= window
+        }
+        guard let newest = inWindow.max(by: { $0.date < $1.date }) else { return nil }
+        return Recent(
+            date: newest.date,
+            units: newest.units,
+            count: inWindow.count,
+            total: inWindow.reduce(0) { $0 + $1.units }
+        )
+    }
+
+    /// - Parameter excluding: the start of a bolus already asked about as still running.
+    static func current(excluding: Date? = nil, now: Date = Date()) -> Recent? {
+        guard let vc = MainViewController.shared else { return nil }
+        let boluses = vc.bolusData
+            .filter { !$0.isExternal }
+            .map { (date: Date(timeIntervalSince1970: $0.date), units: $0.value) }
+            .filter { bolus in excluding.map { abs(bolus.date.timeIntervalSince($0)) > 1 } ?? true }
+        return recent(boluses: boluses, now: now)
+    }
+
+    static func alertMessage(_ recent: Recent, now: Date = Date()) -> String {
+        let minutes = max(0, Int(now.timeIntervalSince(recent.date) / 60))
+        let time = recent.date.formatted(date: .omitted, time: .shortened)
+        let given = "\(InsulinFormatter.shared.string(recent.units)) U was given at \(time) (\(minutes) min ago)."
+        let all = recent.count > 1
+            ? " \(recent.count) boluses in the last 15 minutes, \(InsulinFormatter.shared.string(recent.total)) U in all."
+            : ""
+        return given + all + " Send another bolus?"
+    }
+}

@@ -48,4 +48,24 @@ struct BolusInProgressTests {
         #expect(BolusInProgress.formatRemaining(9.2) == "0:10")
         #expect(BolusInProgress.formatRemaining(0) == "0:00")
     }
+
+    // MARK: - Recent bolus
+
+    @Test func recentBolusWithinFifteenMinutesIsAskedAbout() {
+        let recent = RecentBolus.recent(boluses: [(at(0), 3.45)], now: at(180))
+        #expect(recent == RecentBolus.Recent(date: at(0), units: 3.45, count: 1, total: 3.45))
+        #expect(RecentBolus.recent(boluses: [(at(0), 3.45)], now: at(15 * 60)) != nil)
+        #expect(RecentBolus.recent(boluses: [(at(0), 3.45)], now: at(15 * 60 + 1)) == nil)
+    }
+
+    @Test func severalRecentBolusesAreAddedUp() {
+        let recent = RecentBolus.recent(boluses: [(at(0), 1), (at(300), 2), (at(-1200), 5)], now: at(400))
+        #expect(recent == RecentBolus.Recent(date: at(300), units: 2, count: 2, total: 3))
+    }
+
+    @Test func noBolusOrAFutureOneIsNotAskedAbout() {
+        #expect(RecentBolus.recent(boluses: [], now: at(0)) == nil)
+        #expect(RecentBolus.recent(boluses: [(at(600), 2)], now: at(0)) == nil)
+        #expect(RecentBolus.recent(boluses: [(at(0), 0)], now: at(60)) == nil)
+    }
 }

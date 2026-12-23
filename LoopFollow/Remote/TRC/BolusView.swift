@@ -52,6 +52,7 @@ struct BolusView: View {
         case validation
         case oldCalculationWarning
         case bolusInProgress
+        case recentBolus
     }
 
     // MARK: - Step/precision helpers driven by stored increment
@@ -143,6 +144,9 @@ struct BolusView: View {
                                 if let estimate = BolusInProgress.current() {
                                     alertMessage = BolusInProgress.alertMessage(estimate)
                                     alertType = .bolusInProgress
+                                } else if let recent = RecentBolus.current() {
+                                    alertMessage = RecentBolus.alertMessage(recent)
+                                    alertType = .recentBolus
                                 } else {
                                     alertType = .confirmBolus
                                 }
@@ -181,13 +185,31 @@ struct BolusView: View {
             }
             .alert(isPresented: $showAlert) {
                 switch alertType {
+                case .recentBolus:
+                    return Alert(
+                        title: Text("Recent Bolus"),
+                        message: Text(alertMessage ?? ""),
+                        primaryButton: .destructive(Text("Send Another"), action: {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                                alertType = .confirmBolus
+                                showAlert = true
+                            }
+                        }),
+                        secondaryButton: .cancel()
+                    )
                 case .bolusInProgress:
                     return Alert(
                         title: Text("Bolus Probably Still Running"),
                         message: Text(alertMessage ?? ""),
                         primaryButton: .destructive(Text("Send Anyway"), action: {
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                                alertType = .confirmBolus
+                                // and a bolus from the last 15 minutes other than the running one
+                                if let recent = RecentBolus.current(excluding: BolusInProgress.current()?.start) {
+                                    alertMessage = RecentBolus.alertMessage(recent)
+                                    alertType = .recentBolus
+                                } else {
+                                    alertType = .confirmBolus
+                                }
                                 showAlert = true
                             }
                         }),

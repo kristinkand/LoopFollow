@@ -10,7 +10,46 @@ extension MainViewController {
     /// A start without an end older than this is a session whose end never reached Nightscout, not a running one. A
     /// session can't outlast its pod: 80 hours with the grace period. 24 hours ended the row and the band of a
     /// session still running (27 December: 42 hours on the watch).
-    private static let untetheredOngoingLimit: TimeInterval = 80 * 3600
+    static let untetheredOngoingLimit: TimeInterval = 80 * 3600
+
+    /// The newest "Untethered Watch" entries of the last `untetheredOngoingLimit`, fetched on their own: the treatments
+    /// download covers only Download Days (1 by default), so a session's start dropped out of it after 24 hours and the
+    /// row and band ended while the watch still had the pump (27 December: a 42-hour session).
+    static var recentUntethered: [[String: AnyObject]] = []
+    /// What the last treatments download had, to merge the separate fetch into.
+    static var untetheredFromTreatments: [[String: AnyObject]] = []
+
+    /// Both lists, each entry once (by its time and duration).
+    static func mergedUntethered(_ first: [[String: AnyObject]], _ second: [[String: AnyObject]]) -> [[String: AnyObject]] {
+        var seen = Set<String>()
+        return (first + second).filter { entry in
+            let time = entry["timestamp"] as? String ?? entry["created_at"] as? String ?? ""
+            let duration = (entry["duration"] as? NSNumber)?.stringValue ?? "-"
+            return seen.insert(time + "|" + duration).inserted
+        }
+    }
+
+    func loadRecentUntethered() {
+        guard Storage.shared.downloadTreatments.value,
+              Double(Storage.shared.downloadDays.value) * 24 * 3600 < Self.untetheredOngoingLimit
+        else {
+            Self.recentUntethered = []
+            return
+        }
+        let parameters: [String: String] = [
+            "find[eventType]": "Untethered Watch",
+            "find[created_at][$gte]": dateTimeUtils.getDateTimeString(addingHours: -Int(Self.untetheredOngoingLimit / 3600)),
+            "count": "10",
+        ]
+        NightscoutUtils.executeDynamicRequest(eventType: .treatments, parameters: parameters, hubPart: .treatments) { (result: Result<Any, Error>) in
+            guard case let .success(data) = result, let entries = data as? [[String: AnyObject]] else { return }
+            DispatchQueue.main.async {
+                Self.recentUntethered = entries
+                let all = Self.mergedUntethered(Self.untetheredFromTreatments, entries)
+                if !all.isEmpty { self.processNSUntethered(entries: all) }
+            }
+        }
+    }
 
     func processNSUntethered(entries: [[String: AnyObject]]) {
         let now = Date().timeIntervalSince1970

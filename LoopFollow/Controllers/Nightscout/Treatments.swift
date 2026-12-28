@@ -111,6 +111,7 @@ extension MainViewController {
                 LogManager.shared.log(category: .nightscout, message: "WebLoadNSTreatments, error \(error.localizedDescription)")
             }
         }
+        loadRecentUntethered()
     }
 
     // Process and split out treatments to individual tasks
@@ -245,10 +246,12 @@ extension MainViewController {
             processNSOverrides(entries: temporaryOverride)
         }
 
-        if untethered.isEmpty {
+        Self.untetheredFromTreatments = untethered
+        let allUntethered = Self.mergedUntethered(untethered, Self.recentUntethered)
+        if allUntethered.isEmpty {
             if !untetheredGraphData.isEmpty { clearOldUntethered() }
         } else {
-            processNSUntethered(entries: untethered)
+            processNSUntethered(entries: allUntethered)
         }
 
         processNSUnreliableGlucose(entries: unreliable)

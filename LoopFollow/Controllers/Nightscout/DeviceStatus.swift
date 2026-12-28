@@ -73,6 +73,22 @@ extension MainViewController {
         refreshHomeScreenWidget()
     }
 
+    /// The newest status's `key` (a battery field) among those of the last hour, newest first as Nightscout sends them.
+    static func newestBatteryField(
+        _ key: String,
+        in statuses: [[String: AnyObject]],
+        formatter: ISO8601DateFormatter,
+        now: Date = Date()
+    ) -> [String: AnyObject]? {
+        for status in statuses {
+            guard let field = status[key] as? [String: AnyObject], field["battery"] != nil else { continue }
+            let created = (status["created_at"] as? String).flatMap { formatter.date(from: $0) ?? NightscoutUtils.parseDate($0) }
+            guard let created, now.timeIntervalSince(created) < 60 * 60 else { return nil }
+            return field
+        }
+        return nil
+    }
+
     // NS Device Status Response Processor
     func updateDeviceStatusDisplay(jsonDeviceStatus: [[String: AnyObject]]) {
         let previousIOBText = Observable.shared.iobText.value
@@ -192,7 +208,10 @@ extension MainViewController {
                 infoManager.updateInfoData(type: .pumpBattery, value: String(format: "%.0f", lastPercent) + "%", numericValue: lastPercent)
             }
 
-            if let uploader = lastDeviceStatus?["uploader"] as? [String: AnyObject],
+            // the iPhone's and the watch's statuses take turns, and each carries the other device's battery only while
+            // it is fresh: each battery from the newest status that has it, up to an hour old (26 December: on the
+            // charger side by side, one row or the other showed "—" every few minutes)
+            if let uploader = Self.newestBatteryField("uploader", in: jsonDeviceStatus, formatter: formatter),
                let upbat = uploader["battery"] as? Double
             {
                 let isCharging = uploader["isCharging"] as? Bool
@@ -217,7 +236,7 @@ extension MainViewController {
             }
 
             // Trio (exposed branches) adds the Apple Watch's battery while it is under an hour old
-            if let watch = lastDeviceStatus?["watchBattery"] as? [String: AnyObject],
+            if let watch = Self.newestBatteryField("watchBattery", in: jsonDeviceStatus, formatter: formatter),
                let level = (watch["battery"] as? NSNumber)?.doubleValue
             {
                 let charging = watch["isCharging"] as? Bool == true

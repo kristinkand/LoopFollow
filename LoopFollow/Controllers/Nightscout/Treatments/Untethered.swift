@@ -7,8 +7,10 @@ import Foundation
 /// at the start, without a duration, and the same one with its duration at the end (Nightscout keeps one treatment
 /// per time and type, so the end replaces the start). Shown as a band in the chart and as a row in the info table.
 extension MainViewController {
-    /// A start without an end older than this is a session whose end never reached Nightscout, not a running one.
-    private static let untetheredOngoingLimit: TimeInterval = 24 * 3600
+    /// A start without an end older than this is a session whose end never reached Nightscout, not a running one. A
+    /// session can't outlast its pod: 80 hours with the grace period. 24 hours ended the row and the band of a
+    /// session still running (27 December: 42 hours on the watch).
+    private static let untetheredOngoingLimit: TimeInterval = 80 * 3600
 
     func processNSUntethered(entries: [[String: AnyObject]]) {
         let now = Date().timeIntervalSince1970

@@ -233,3 +233,31 @@ This is not typical. But if you do use more than one GitHub username, follow the
 1. Immediately set FORCE_NUKE_CERTS=false or delete the variable
 
 Now certificates for username2 have been cleared out of Match-Secrets storage for username2. Building can proceed as usual for both username1 and username2.
+
+## Building with Xcode Cloud instead
+
+Xcode Cloud (App Store Connect) can build and upload LoopFollow too, without GitHub Actions or Fastlane. It uses the same App Store Connect app, identifiers and App Group as the browser build above, so set those up first and build once with GitHub. The scripts in `ci_scripts/` do what the GitHub build's own steps do:
+
+* `ci_post_clone.sh` writes your team ID, puts the branch back on the checkout (so the app shows its branch) and resolves the Swift packages, which Xcode Cloud needs before it builds
+* `ci_post_xcodebuild.sh` writes the branch, version and commit into TestFlight's "What to Test"
+
+Xcode Cloud gives the build your team ID by itself (`CI_TEAM_ID`), so no environment variable is needed.
+
+### Set up the workflow
+
+Xcode Cloud is switched on for an app from Xcode on a Mac (Product > Xcode Cloud > Create Workflow, or Manage Workflows to change one); after that, workflows can also be changed in App Store Connect. The default workflow only has Build actions, which make no TestFlight build. Set it up like this:
+
+* **Start Conditions**: Branch Changes for the branch you build (main, or dev), and add a weekly **Schedule** as a second start condition, so your TestFlight build doesn't expire after 90 days. Xcode Cloud builds your fork as it is; it does not update it from loopandlearn/LoopFollow first, as the GitHub build does
+* **Actions**: remove the Build actions and add an **Archive** action: scheme **LoopFollow**, platform iOS, Deployment Preparation **TestFlight (Internal Testing Only)** or TestFlight and App Store
+* **Post-Actions**: add **TestFlight Internal Testing** and choose your internal testing group, so each build is handed to your testers
+
+When Xcode offers **Start First Build**, close the dialog instead: set the Next Build Number first (see below), then start the build.
+
+### Build numbers: set Xcode Cloud's next build number first
+
+TestFlight refuses a build whose number isn't higher than the highest already uploaded for that app version. Xcode Cloud counts its own build numbers from 1, while your GitHub builds may already be at, say, 57.
+
+* **Before your first Xcode Cloud build**: App Store Connect > Xcode Cloud > Settings > Build Number > Next Build Number. Set it above the newest build number you see in TestFlight. Otherwise Xcode Cloud builds the whole app and TestFlight then refuses the upload
+* **Going back to Xcode Cloud after GitHub builds**: set Next Build Number again, above the highest in TestFlight. Xcode Cloud doesn't see the GitHub builds' numbers
+* **Going back to GitHub after Xcode Cloud builds**: nothing to do. The GitHub build takes the next whole number after the highest upload, Xcode Cloud's included
+* Don't run a GitHub build and an Xcode Cloud build at the same time: both may pick the same number, and TestFlight refuses the second upload

@@ -27,8 +27,10 @@ if [ -n "$CI_BRANCH" ]; then
     echo "Xcode Cloud: on branch $CI_BRANCH"
 fi
 
-# LoopFollow doesn't commit Package.resolved (.gitignore), but Xcode Cloud only builds with one (it turns automatic
-# package resolution off). Resolving once here writes LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved,
-# with the newest versions the project allows, as a GitHub build would use.
-xcodebuild -resolvePackageDependencies -workspace LoopFollow.xcworkspace -scheme LoopFollow
-ls -l LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved
+# Xcode Cloud doesn't resolve Swift packages itself (it turns automatic package resolution off, for this script too),
+# so it builds with the committed LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved. When a package is
+# added or updated, resolve in Xcode and commit that file with it.
+if [ ! -f LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved ]; then
+    echo "error: LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved is missing; Xcode Cloud needs it"
+    exit 1
+fi

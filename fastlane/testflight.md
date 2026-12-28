@@ -238,7 +238,7 @@ Now certificates for username2 have been cleared out of Match-Secrets storage fo
 
 Xcode Cloud (App Store Connect) can build and upload LoopFollow too, without GitHub Actions or Fastlane. It uses the same App Store Connect app, identifiers and App Group as the browser build above, so set those up first and build once with GitHub. The scripts in `ci_scripts/` do what the GitHub build's own steps do:
 
-* `ci_post_clone.sh` writes your team ID, puts the branch back on the checkout (so the app shows its branch) and resolves the Swift packages, which Xcode Cloud needs before it builds
+* `ci_post_clone.sh` writes your team ID, and puts the branch back on the checkout (so the app shows its branch). Xcode Cloud builds the Swift packages from the committed `LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved`, so when a package is added or updated, commit that file too
 * `ci_post_xcodebuild.sh` writes the branch, version and commit into TestFlight's "What to Test"
 
 Xcode Cloud gives the build your team ID by itself (`CI_TEAM_ID`), so no environment variable is needed.

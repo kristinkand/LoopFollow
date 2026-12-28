@@ -10,6 +10,8 @@ build/
 DerivedData/
 R.generated.swift
 Package.resolved
+# except the app's own: Xcode Cloud builds only with a committed one (ci_scripts/ci_post_clone.sh)
+!LoopFollow.xcworkspace/xcshareddata/swiftpm/Package.resolved
 
 ## Various settings
 !default.mode1v3

@@ -139,13 +139,26 @@ platform :ios do
       api_key: api_key,
     )
 
-    # Xcode Cloud builds this app too and counts whole numbers on its own. Taking "highest + 1" here would use up the
-    # number Xcode Cloud gives its next build, and TestFlight would refuse that upload. So this build takes the
-    # in-between number after the newest one: 100 -> 100.1, then 100.1 -> 100.2; Xcode Cloud's next whole number is
-    # higher than all of them. fastlane gives a whole number as an Integer and one with a point as a String.
-    whole, part = previous_build_number.to_s.split(".", 2)
-    current_build_number = part.nil? || part.empty? ? "#{whole}.1" : "#{whole}.#{part.split('.').first.to_i + 1}"
-    UI.message("Build number: #{previous_build_number} in TestFlight, this build #{current_build_number}")
+    # Two build systems can upload this app: this GitHub build and Xcode Cloud. The newest upload is then not always
+    # the highest number (an Xcode Cloud build can start first and upload last), and the number above is the newest
+    # upload's. TestFlight refuses a number that isn't above the highest for the app version, so take the highest of
+    # all uploads, failed ones too (their numbers are used up), and the next whole number after it.
+    highest = previous_build_number.to_s.split(".").first.to_i
+    begin
+      app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
+      uploads = Spaceship::ConnectAPI.get_build_uploads(
+        app_id: app.id,
+        filter: { state: "PROCESSING,FAILED,COMPLETE" },
+        limit: 200
+      ).all_pages.flat_map(&:to_models)
+      numbers = uploads.map { |u| u.cf_build_version.to_s.split(".").first.to_i }
+      highest = [highest, *numbers].max
+      UI.message("Build number: newest upload #{previous_build_number}, highest of #{uploads.count} uploads #{highest}")
+    rescue => e
+      UI.important("Build number: couldn't list all uploads (#{e.message}); counting on from the newest, #{previous_build_number}")
+    end
+    current_build_number = highest + 1
+    UI.message("Build number for this build: #{current_build_number}")
 
     increment_build_number(
       xcodeproj: "#{GITHUB_WORKSPACE}/LoopFollow.xcodeproj",
@@ -253,8 +266,6 @@ platform :ios do
       skip_submission: false,
       ipa: "LoopFollow.ipa",
       skip_waiting_for_build_processing: true,
-      # The branch and commit as TestFlight's "What to Test" note, so a build shows where it came from.
-      changelog: git_branch+" "+last_git_commit[:abbreviated_commit_hash],
     )
   end
 

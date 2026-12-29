@@ -1,5 +1,5 @@
 {
-  "originHash" : "c9fb241c5f575df8f20b39649006995779013948e60c51c3f85b729f83b054e7",
+  "originHash" : "1a1fa3846e31d37d298d412d9de635139f29e1b86b8f5abd7d23d79986071f0b",
   "pins" : [
     {
       "identity" : "socket.io-client-swift",

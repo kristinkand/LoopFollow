@@ -142,8 +142,14 @@ platform :ios do
     # Two build systems can upload this app: this GitHub build and Xcode Cloud. The newest upload is then not always
     # the highest number (an Xcode Cloud build can start first and upload last), and the number above is the newest
     # upload's. TestFlight refuses a number that isn't above the highest for the app version, so take the highest of
-    # all uploads, failed ones too (their numbers are used up), and the next whole number after it.
-    highest = previous_build_number.to_s.split(".").first.to_i
+    # all uploads, failed ones too (their numbers are used up).
+    #
+    # This branch (not dev): from there, an in-between number, 101 -> 101.1, then 101.1 -> 101.2. Xcode Cloud counts
+    # whole numbers on its own and doesn't see this build's; its next whole number stays higher than all of them, so it
+    # never has to be set again after a GitHub build. fastlane gives a whole number as an Integer, one with a point as
+    # a String.
+    number = ->(value) { whole, part = value.to_s.split(".", 3); [whole.to_i, part.to_i] }
+    numbers = [number.call(previous_build_number)]
     begin
       app = Spaceship::ConnectAPI::App.find(APP_IDENTIFIER)
       uploads = Spaceship::ConnectAPI.get_build_uploads(
@@ -151,13 +157,13 @@ platform :ios do
         filter: { state: "PROCESSING,FAILED,COMPLETE" },
         limit: 200
       ).all_pages.flat_map(&:to_models)
-      numbers = uploads.map { |u| u.cf_build_version.to_s.split(".").first.to_i }
-      highest = [highest, *numbers].max
-      UI.message("Build number: newest upload #{previous_build_number}, highest of #{uploads.count} uploads #{highest}")
+      numbers += uploads.map { |u| number.call(u.cf_build_version) }
+      UI.message("Build number: newest upload #{previous_build_number}, highest of #{uploads.count} uploads #{numbers.max.join('.')}")
     rescue => e
       UI.important("Build number: couldn't list all uploads (#{e.message}); counting on from the newest, #{previous_build_number}")
     end
-    current_build_number = highest + 1
+    whole, part = numbers.max
+    current_build_number = "#{whole}.#{part + 1}"
     UI.message("Build number for this build: #{current_build_number}")
 
     increment_build_number(

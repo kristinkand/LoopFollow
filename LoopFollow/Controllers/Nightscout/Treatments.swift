@@ -126,6 +126,7 @@ extension MainViewController {
         var temporaryTarget: [[String: AnyObject]] = []
         var untethered: [[String: AnyObject]] = []
         var unreliable: [[String: AnyObject]] = []
+        var nextSensor: [[String: AnyObject]] = []
         var note: [[String: AnyObject]] = []
         var bgCheck: [[String: AnyObject]] = []
         var suspendPump: [[String: AnyObject]] = []
@@ -163,6 +164,8 @@ extension MainViewController {
                 untethered.append(entry)
             case "Unreliable Glucose":
                 unreliable.append(entry)
+            case "Next Sensor Glucose":
+                nextSensor.append(entry)
             case "Note":
                 note.append(entry)
             case "BG Check":
@@ -252,6 +255,7 @@ extension MainViewController {
         }
 
         processNSUnreliableGlucose(entries: unreliable)
+        processNSNextSensorGlucose(entries: nextSensor)
 
         if temporaryTarget.count == 0, tempTargetGraphData.count > 0 {
             clearOldTempTarget()

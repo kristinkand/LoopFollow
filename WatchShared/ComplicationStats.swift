@@ -56,8 +56,18 @@ enum ComplicationStats {
         }
     }
 
+    /// The watch app storing a state whose reading is older than the one already stored: what would
+    /// take the complication back to an older reading. Should never happen; kept to find out if it does.
+    struct StoreBack: Codable, Equatable {
+        let at: Date
+        let storedReadingAt: Date
+        let newReadingAt: Date
+        let reason: String
+    }
+
     static let freshUnder: TimeInterval = 10 * 60
     private static let key = "complicationReloads"
+    private static let storeBackKey = "complicationStoreBacks"
     private static let keepFor: TimeInterval = 48 * 3600
 
     private static var defaults: UserDefaults? {
@@ -70,6 +80,22 @@ enum ComplicationStats {
         if let data = try? JSONEncoder().encode(reloads) {
             defaults?.set(data, forKey: key)
         }
+    }
+
+    static func recordStoreBack(storedReadingAt: Date, newReadingAt: Date, reason: String, at now: Date = Date()) {
+        var backs = loadStoreBacks().filter { now.timeIntervalSince($0.at) < keepFor }
+        backs.append(StoreBack(at: now, storedReadingAt: storedReadingAt, newReadingAt: newReadingAt, reason: reason))
+        if let data = try? JSONEncoder().encode(backs) {
+            defaults?.set(data, forKey: storeBackKey)
+        }
+    }
+
+    /// Oldest first.
+    static func loadStoreBacks() -> [StoreBack] {
+        guard let data = defaults?.data(forKey: storeBackKey),
+              let backs = try? JSONDecoder().decode([StoreBack].self, from: data)
+        else { return [] }
+        return backs.sorted { $0.at < $1.at }
     }
 
     /// Oldest first.

@@ -119,7 +119,7 @@ final class WatchSession: NSObject, ObservableObject {
         // have stored a newer state meanwhile), not on the state from before it.
         adoptStoredIfNewer()
         guard let merged = WatchStateMerge.adoptFetched(fetched, into: state, now: Date()) else { return }
-        store(merged)
+        store(merged, reason: "watch app fetch")
     }
 
     private func fetchStandalone(_ credentials: WatchCredentials) async -> WatchState? {
@@ -188,16 +188,23 @@ final class WatchSession: NSObject, ObservableObject {
                 try? await Task.sleep(nanoseconds: UInt64((delay - elapsed) * 1_000_000_000))
                 elapsed = delay
                 guard !Task.isCancelled else { return }
-                guard var fetched = await fetchStandalone(credentials) else { continue }
+                guard let fetched = await fetchStandalone(credentials) else { continue }
                 // Once the phone is back, its states take over again; a fetch started
                 // before one arrived would replace it with the watch's own.
                 guard !Task.isCancelled, lastPhoneBuiltAt == phoneBuiltAtSend else { return }
-                // The watch's own fetch has no alarms. While the phone's last state is
-                // still fresh, its alarm stays shown, as it would without this fetch.
-                if isPhoneDataFresh {
-                    fetched.alarm = state?.alarm
+                // The command shows up in the treatments and device status, not in a new reading: this
+                // fetch replaces the state even without one, but never goes back to an older reading
+                // (the complication may have stored a newer one). The phone's alarm stays while its
+                // state is fresh, as it would without this fetch.
+                adoptStoredIfNewer()
+                var shown = fetched
+                if let current = state, WatchStateMerge.hasNewerReading(current, than: fetched) {
+                    shown = WatchStateMerge.withReading(from: current, in: fetched)
                 }
-                store(fetched)
+                if isPhoneDataFresh {
+                    shown.alarm = state?.alarm
+                }
+                store(shown, reason: "command follow-up")
                 if arrived(fetched) {
                     LogManager.shared.log(category: .nightscout, message: "Direct \(action.name) showed up after \(Int(delay)) s")
                     return
@@ -295,11 +302,18 @@ final class WatchSession: NSObject, ObservableObject {
         lastPhoneBuiltAt = incoming.builtAt
         // A newer reading the watch or the complication fetched stays: the phone's state may predate it.
         adoptStoredIfNewer()
-        store(WatchStateMerge.adoptPhone(incoming, current: state))
+        store(WatchStateMerge.adoptPhone(incoming, current: state), reason: "phone")
     }
 
-    private func store(_ incoming: WatchState) {
+    private func store(_ incoming: WatchState, reason: String) {
         guard let encoded = incoming.encoded() else { return }
+        // Diagnostics: a state with an older reading than the stored one would take the complication back.
+        if let stored = WatchStateStore.load(), WatchStateMerge.hasNewerReading(stored, than: incoming),
+           let storedAt = stored.snapshot?.updatedAt, let newAt = incoming.snapshot?.updatedAt
+        {
+            ComplicationStats.recordStoreBack(storedReadingAt: storedAt, newReadingAt: newAt, reason: reason)
+            LogManager.shared.log(category: .general, message: "Stored an older reading (\(reason)): \(newAt) over \(storedAt)")
+        }
         let newAlarm = incoming.alarm != nil && incoming.alarm?.id != state?.alarm?.id
         let complicationChanged = Self.complicationKey(incoming) != state.map(Self.complicationKey)
         state = incoming

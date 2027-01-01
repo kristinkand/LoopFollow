@@ -15,6 +15,7 @@ struct RefreshStatsPage: View {
             let start = end.addingTimeInterval(-24 * 3600)
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
+                    latestRedraws(reloads, now: end)
                     if let all = ComplicationStats.summary(reloads, from: start, to: end) {
                         section("Last 24 h", all, showsSources: true)
                         if let day = ComplicationStats.summary(reloads, from: start, to: end, include: { !ComplicationStats.isNight($0) }) {
@@ -81,6 +82,67 @@ struct RefreshStatsPage: View {
         }
         if let night = stats.night {
             section("Night (22–6)", night, showsSources: false)
+        }
+    }
+
+    /// The complication's last redraws, newest first: when, the reading's time and where it came from.
+    /// ↓ marks a redraw with an older reading than one drawn before it, which shouldn't happen. Below, any
+    /// time the watch app stored an older reading than the stored one, with why.
+    @ViewBuilder
+    private func latestRedraws(_ reloads: [ComplicationStats.Reload], now: Date) -> some View {
+        let recent = Array(reloads.suffix(10))
+        if !recent.isEmpty {
+            Text("Latest redraws")
+                .font(.headline)
+            Text("Time · reading · from")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            let newestBefore: [Date] = recent.indices.map { index in
+                let earlier = reloads.prefix(reloads.count - recent.count + index)
+                return earlier.map(\.readingAt).max() ?? .distantPast
+            }
+            ForEach(Array(recent.enumerated().reversed()), id: \.offset) { index, reload in
+                let back = reload.readingAt < newestBefore[index]
+                HStack(spacing: 4) {
+                    Text(Self.clock(reload.at, seconds: true))
+                    Text(Self.clock(reload.readingAt, seconds: false))
+                        .foregroundStyle(back ? Color.orange : Color.primary)
+                    Text(Self.short(reload.origin))
+                        .foregroundStyle(.secondary)
+                    if back {
+                        Text("↓")
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .font(.footnote.monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
+            let backs = ComplicationStats.loadStoreBacks().filter { now.timeIntervalSince($0.at) < 24 * 3600 }
+            if !backs.isEmpty {
+                Text("Older reading stored")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .padding(.top, 2)
+                ForEach(Array(backs.suffix(5).reversed().enumerated()), id: \.offset) { _, back in
+                    Text("\(Self.clock(back.at, seconds: true)) \(Self.clock(back.newReadingAt, seconds: false)) over \(Self.clock(back.storedReadingAt, seconds: false)) · \(back.reason)")
+                        .font(.caption2.monospacedDigit())
+                        .lineLimit(2)
+                }
+            }
+            Divider()
+        }
+    }
+
+    private static func clock(_ date: Date, seconds: Bool) -> String {
+        date.formatted(date: .omitted, time: seconds ? .standard : .shortened)
+    }
+
+    private static func short(_ origin: ComplicationStats.Origin) -> String {
+        switch origin {
+        case .phone: "iPhone"
+        case .watchApp: "app"
+        case .complication: "compl."
         }
     }
 
